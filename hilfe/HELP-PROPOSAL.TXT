@@ -1,0 +1,83 @@
+GARDEN PLAN HELP - PROPOSAL
+===========================
+
+Write in GeoWrite and convert to the FreeGEOS help "Garden Plan Help"
+(USERDATA\HELP). Context of the first page: TOC. References "(page ...)"
+become hyperlinks.
+
+--------------------------------------------------------------------
+Page TOC: Garden Plan
+--------------------------------------------------------------------
+Use Garden Plan to draw gardens and grounds in real metres.
+
+  - Plot, fences, gates, buildings (page BOUNDARY)
+  - Areas and paths (page AREAS)
+  - Plants and equipment (page CATALOG)
+  - Labels, dimensions, heights (page LABELS)
+  - Sun and shadows (page SUN)
+  - List and boundary distances (page LISTS)
+  - Title block, scale, print (page OUTPUT)
+  - Tool bars (page BARS)
+
+--------------------------------------------------------------------
+Page BOUNDARY: Plot, fences, gates, buildings
+--------------------------------------------------------------------
+Line draws boundaries, fences, walls and hedges; choose the kind in the
+bar. Ends snap to existing corners. To place a gate, press on a line and
+drag to the side it should open to. Draw buildings from corner to corner
+and turn them with the GeoDraw rotate tool if necessary. For exact sizes
+use "Insert by dimensions" and "Line by dimensions". Draw an embankment
+along its upper edge; it falls away to the right.
+
+--------------------------------------------------------------------
+Page AREAS: Areas and paths
+--------------------------------------------------------------------
+Drag rectangles and ovals, and freehand areas with the button held down.
+For a polygon click corner by corner; a click on the first corner or the
+Enter key closes it, Esc discards it. Fill creates the area enclosed by
+lines, for example the whole plot as lawn. Draw paths straight or curved;
+the next piece joins on at the end.
+
+--------------------------------------------------------------------
+Page CATALOG: Plants and equipment
+--------------------------------------------------------------------
+Choose a group and an item in the catalog, change the size if you like and
+click in the plan. Row places several items at once; choose the spacing in
+the bar. With the default "Align with house and wall", structures and
+furniture turn their back to the wall.
+
+--------------------------------------------------------------------
+Page LABELS: Labels, dimensions, heights
+--------------------------------------------------------------------
+Label writes the name on the item you click, for areas and buildings with
+square metres. Drag a dimension between two points. Set the height of a
+height mark under "Height and embankment".
+
+--------------------------------------------------------------------
+Page SUN: Sun and shadows
+--------------------------------------------------------------------
+Choose month and time and enter where north is on the sheet. The time is
+Central European Time. "Draw shadows" replaces the old shadows. The
+calculation assumes level ground and usual heights.
+
+--------------------------------------------------------------------
+Page LISTS: List and boundary distances
+--------------------------------------------------------------------
+The list shows areas, lengths, numbers of items and approximate amounts.
+"Check distances" compares trees, shrubs and hedges with the line Plot
+boundary. Required distances depend on local rules; change the values in
+the window accordingly.
+
+--------------------------------------------------------------------
+Page OUTPUT: Title block, scale, print
+--------------------------------------------------------------------
+"Set up plan" creates sheet, title, plan details, legend, north arrow and
+scale bar. When you change the scale, the program asks whether to convert
+the drawing. For A3 choose the paper under Options in the print dialog.
+
+--------------------------------------------------------------------
+Page BARS: Tool bars
+--------------------------------------------------------------------
+The Garden tools form nine groups. Options/Customize Tool Bars moves each
+of them to another bar or to the floating tool box. Keep the arrangement
+with Options/Save Options. All other tools work as in GeoDraw.

@@ -8,6 +8,7 @@ INSTALLATION
   GARTEN.GEO in den Ordner WORLD der FreeGEOS-Installation kopieren
   (GARTENEC.GEO nur für das Fehlerprüf-System).
   BEISPIEL.000 (Beispielgarten) in den Ordner DOCUMENT kopieren.
+  Englische Ausgabe: GARDEN.GEO, siehe README.TXT.
 
 SCHRITT FÜR SCHRITT
   1. Linie: Grundstücksgrenze ziehen.

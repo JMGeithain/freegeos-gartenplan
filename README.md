@@ -1,5 +1,7 @@
 # Gartenplan für FreeGEOS
 
+[English](README.en.md)
+
 Garten- und Landschaftsplaner für FreeGEOS (PC/GEOS). Gartenplan enthält die
 Werkzeuge, Menüs und Leisten von GeoDraw und dazu das Menü und die Leiste
 **Garten**.
@@ -15,6 +17,10 @@ Werkzeuge, Menüs und Leisten von GeoDraw und dazu das Menü und die Leiste
 `GARTEN.GEO` aus dem Ordner `fertig` in den Ordner `WORLD` der
 FreeGEOS-Installation kopieren, `BEISPIEL.000` (den *Beispielgarten*) in den
 Ordner `DOCUMENT`. `GARTENEC.GEO` ist die Fehlerprüf-Version für das EC-System.
+
+Die englische Ausgabe *Garden Plan* ist `GARDEN.GEO` (EC: `GARDENEC.GEO`) mit dem
+*Sample Garden* `SAMPLE_G.000`. Beide Ausgaben vertragen sich nebeneinander und
+öffnen gegenseitig ihre Pläne.
 
 ## In sieben Schritten zum Plan
 
@@ -95,7 +101,8 @@ Flächen und Pflanzen. Keine Benutzerebenen, kein Vorlagen-Assistent.
 - Neue Pflanzen: `gsym.goh`, Flächenarten: `garea.goh`, Linienarten: `gobj.goh`;
   dort steht jeweils, was zu ergänzen ist.
 - `tools/make_icon.py` erzeugt die Symbole, `tools/pruefe_tasten.py` prüft die
-  unterstrichenen Buchstaben der Menüs.
+  unterstrichenen Buchstaben der Menüs, `tools/make_englisch.py` erzeugt die
+  englische Ausgabe.
 - Kennung GART, Dokumente GARD, Hersteller-ID 16506.
 
 ## Bauen
@@ -107,6 +114,18 @@ cp -r Gartenplan $LOCAL_ROOT/Appl/Gartenplan
 cd $LOCAL_ROOT/Appl/Gartenplan
 mkmf && pmake depend
 pmake garten.geo gartenec.geo
+```
+
+Die englische Ausgabe entsteht aus demselben Quelltext. Ihre Texte stehen in
+`englisch/texte.txt`; fehlt dort einer oder wurde der deutsche geändert, bricht das
+Skript mit einer Meldung ab:
+
+```
+python3 tools/make_englisch.py
+cp -r GardenPlan $LOCAL_ROOT/Appl/GardenPlan
+cd $LOCAL_ROOT/Appl/GardenPlan
+mkmf && pmake depend
+pmake garden.geo gardenec.geo
 ```
 
 ---

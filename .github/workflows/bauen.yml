@@ -52,9 +52,24 @@ jobs:
           pmake garten.geo | tee build-nc.log
           ls -la *.geo
 
+      - name: Englische Ausgabe (Garden Plan) bauen
+        shell: bash
+        run: |
+          set -o pipefail
+          python3 tools/make_englisch.py
+          cp -r GardenPlan $LOCAL_ROOT/Appl/GardenPlan
+          cd $LOCAL_ROOT/Appl/GardenPlan
+          mkmf
+          pmake depend
+          pmake gardenec.geo | tee build-ec.log
+          pmake garden.geo | tee build-nc.log
+          ls -la *.geo
+
       - uses: actions/upload-artifact@v4
         with:
           name: gartenplan-geo
           path: |
             ${{ env.LOCAL_ROOT }}/Appl/Gartenplan/garten.geo
             ${{ env.LOCAL_ROOT }}/Appl/Gartenplan/gartenec.geo
+            ${{ env.LOCAL_ROOT }}/Appl/GardenPlan/garden.geo
+            ${{ env.LOCAL_ROOT }}/Appl/GardenPlan/gardenec.geo

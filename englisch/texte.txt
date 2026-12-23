@@ -1,0 +1,2033 @@
+# Gartenplan -> Garden Plan: alle Texte, siehe tools/make_englisch.py
+# [Name] / de: deutscher Text (Kontrolle) / en: englischer Text
+# Bei Menues steht vorn der Buchstabe der Tastenwahl.
+
+# ---- garten.goc ----
+
+[GApp.ATTR_GEN_INIT_FILE_CATEGORY]
+de: Gartenplan
+en: Garden Plan
+
+[GApp.ATTR_GEN_HELP_FILE]
+de: Gartenplan Hilfe
+en: Garden Plan Help
+
+[GTextMoniker]
+de: Gartenplan
+en: Garden Plan
+
+[GDAboutDialog]
+de: Info \237ber Gartenplan
+en: About Garden Plan
+
+[GDAbout1]
+de: Gartenplan
+en: Garden Plan
+
+[GDAbout3]
+de: Garten- und Landschaftsplaner
+en: Garden and landscape planner
+
+[GDAbout2]
+de: Version 1.0
+en: Version 1.0
+
+[GDAbout4]
+de: 2026 \251 by M\232llerjaner
+en: 2026 \251 by M\232llerjaner
+
+[GDAbout5]
+de: Johannes M\232ller, Syhra
+en: Johannes M\232ller, Syhra
+
+[GDDocGroup.GDGI_untitledName]
+de: Neuer Plan
+en: New Plan
+
+# ---- gdraw.goh ----
+
+[GDDocControl.GDCI_noNameText]
+de: Kein Plan
+en: No Plan
+
+[GDDocControl.GDCI_templateDir]
+de: Gartenplan
+en: Garden Plan
+
+[GDImportControl]
+de: i|Grafik importieren
+en: I|Import Graphic
+
+[GDExportControl]
+de: x|Grafik exportieren
+en: E|Export Graphic
+
+[GDExportWhat]
+de: Exportieren:
+en: Export:
+
+[GDExportAll]
+de: G|Ganzer Plan
+en: W|Whole plan
+
+[GDExportSel]
+de: M|Markierte Objekte
+en: S|Selected objects
+
+[GDPageSizeControl]
+de: t|Blattgr\232\247e
+en: g|Page Size
+
+[GDInfoTrigger]
+de: f|Info \237ber Gartenplan
+en: A|About Garden Plan
+
+[GDDuplicateMenu]
+de: D|Duplizieren
+en: D|Duplicate
+
+[GDDuplicateMany]
+de: M|Mehrfach duplizieren
+en: M|Multiple Duplicate
+
+[GDDuplicateCustom]
+de: V|Ver\212ndert duplizieren
+en: C|Custom Duplicate
+
+[GDPasteInsideMenu]
+de: I|Innen einf\237gen
+en: I|Paste Inside
+
+[GDMoveInsideControl]
+de: v|Inhalt verschieben
+en: M|Move Contents
+
+[GDHideShowControl]
+de: b|Verbergen
+en: H|Hide
+
+[GDCreateMenu]
+de: r|Form erzeugen
+en: r|Create Shape
+
+[GDSearchControl]
+de: u|Suchen und ersetzen
+en: n|Find and Replace
+
+[GDSpellControl]
+de: R|Rechtschreibung
+en: k|Check Spelling
+
+[GDRulerMenu]
+de: L|Lineale
+en: R|Rulers
+
+[GDGridControl]
+de: G|Gitter (Papierma\247)
+en: G|Grid (Paper Units)
+
+[GDGuideControl]
+de: H|Hilfslinien
+en: u|Guidelines
+
+[GDInstructionControl]
+de: A|Anweisungen
+en: I|Instructions
+
+[GDHandleControl]
+de: f|Griffe
+en: H|Handles
+
+[GDToolControl]
+de: W|Werkzeugleisten einrichten
+en: C|Customize Tool Bars
+
+[GDToolControl.ATTR_GEN_INIT_FILE_CATEGORY]
+de: Gartenplan Leisten 10
+en: Garden Plan Bars 10
+
+[GDTopBarName]
+de: \206ber dem Plan
+en: Above the Plan
+
+[GDLeftBarName]
+de: Links
+en: Left
+
+[GDRightBarName]
+de: Rechts
+en: Right
+
+[GDBottomBarName]
+de: Unter dem Plan
+en: Below the Plan
+
+[GPPlanBarName]
+de: Leiste Garten
+en: Garden Bar
+
+[GDFloatBarName]
+de: Schwebender Werkzeugkasten
+en: Floating Tool Box
+
+[GDSaveOptions]
+de: s|Einstellungen sichern
+en: S|Save Options
+
+[GDResetOptions]
+de: z|Einstellungen zur\237cksetzen
+en: O|Reset Options
+
+[GDTransformMenu]
+de: U|Umformen
+en: M|Modify
+
+[GDFlipControl]
+de: S|Spiegeln
+en: F|Flip
+
+[GDScaleControl]
+de: G|Gr\232\247e \212ndern
+en: S|Scale
+
+[GDRotateControl]
+de: D|Drehen
+en: R|Rotate
+
+[GDSkewControl]
+de: N|Neigen
+en: k|Skew
+
+[GDConvertControl]
+de: w|Umwandeln
+en: C|Convert
+
+[GDPolylineMenu]
+de: L|Linienzug
+en: P|Polyline
+
+[GDSplineSmooth]
+de: K|Kontrollpunkte
+en: C|Control Points
+
+[GDArrangeMenu]
+de: n|Anordnen
+en: r|Arrange
+
+[GDNudgeControl]
+de: V|Verschieben
+en: N|Nudge
+
+[GDAlignGridControl]
+de: G|Am Gitter ausrichten
+en: G|Align to Grid
+
+[GDAttrMenu]
+de: t|Attribute
+en: A|Attributes
+
+[GDBothColor]
+de: F|Farbe
+en: C|Colour
+
+[GDAreaAttrBox]
+de: l|Fl\212che
+en: A|Area
+
+[GDBackAttrBox]
+de: H|Hintergrundfarbe
+en: B|Background Colour
+
+[GDGradientBox]
+de: v|Farbverlauf
+en: G|Gradient
+
+[GDGradStart]
+de: Anfangsfarbe
+en: Start colour
+
+[GDGradEnd]
+de: Endfarbe
+en: End colour
+
+[GDLineAttrBox]
+de: n|Linie
+en: L|Line
+
+[GDStyleSheetControl]
+de: D|Druckformate f\237r Grafik
+en: S|Graphic Styles
+
+[GDArcControl]
+de: B|B\232gen
+en: r|Arcs
+
+[GDBitmapFormat]
+de: o|Bitmap-Format
+en: m|Bitmap Format
+
+[GDExtAttrBox]
+de: E|Erweiterte Attribute
+en: E|Extended Attributes
+
+[GDLocks]
+de: Sperren
+en: Locks
+
+[GDTextMenu]
+de: T|Text
+en: T|Text
+
+[GDFontControl]
+de: S|Schriftart
+en: F|Font
+
+[GDSizeControl]
+de: G|Gr\232\247e
+en: z|Size
+
+[GDTextStyleControl]
+de: t|Stil
+en: S|Style
+
+[GDCharFG]
+de: f|Textfarbe
+en: C|Text Colour
+
+[GDCharBG]
+de: h|Texthintergrund
+en: B|Text Background
+
+[GDFontAttr]
+de: Z|Zeichenattribute
+en: h|Character Attributes
+
+[GDParaMenu]
+de: A|Absatz
+en: P|Paragraph
+
+[GDJustControl]
+de: A|Ausrichtung
+en: J|Justification
+
+[GDLineSpacing]
+de: Z|Zeilenabstand
+en: L|Line Spacing
+
+[GDParaSpacing]
+de: b|Absatzabstand
+en: P|Paragraph Spacing
+
+[GDParaBG]
+de: f|Absatzfarbe
+en: C|Paragraph Colour
+
+[GDMargins]
+de: E|Einz\237ge
+en: M|Margins and Indents
+
+[GDTabs]
+de: T|Tabulatoren
+en: T|Tabs
+
+[GDDefTabs]
+de: S|Standardtabulatoren
+en: D|Default Tabs
+
+[GDBorderMenu]
+de: R|Rahmen
+en: B|Border
+
+[GDBorderColor]
+de: f|Rahmenfarbe
+en: o|Border Colour
+
+[GDHyphen]
+de: i|Silbentrennung
+en: H|Hyphenation
+
+[GDTextStyles]
+de: D|Druckformate f\237r Text
+en: x|Text Styles
+
+[GDFloatingToolbox]
+de: S|Schwebender Werkzeugkasten
+en: F|Floating Tool Box
+
+# ---- gplan.goh ----
+
+[StrLines]
+de: Grundst\237cksgrenze
+de: Holzzaun
+de: Drahtzaun
+de: Mauer
+de: Hecke
+de: Sichtschutz
+de: Trockenmauer
+de: Beeteinfassung
+en: Plot boundary
+en: Wooden fence
+en: Wire fence
+en: Wall
+en: Hedge
+en: Privacy screen
+en: Dry stone wall
+en: Bed edging
+
+[StrGates]
+de: Gartent\237r
+de: Tor, zweifl\237gelig
+de: Schiebetor
+de: Durchgang
+en: Garden gate
+en: Double gate
+en: Sliding gate
+en: Opening
+
+[StrHouses]
+de: Haus, Satteldach
+de: Haus, Walmdach
+de: Haus, Flachdach
+de: Garage
+de: Gartenhaus
+de: Gew\212chshaus
+de: Carport
+de: Nachbargeb\212ude
+en: House, gable roof
+en: House, hip roof
+en: House, flat roof
+en: Garage
+en: Summer house
+en: Greenhouse
+en: Carport
+en: Neighbouring building
+
+[StrPipes]
+de: Wasserleitung
+de: Abwasserleitung
+de: Stromkabel
+de: Tropfschlauch
+en: Water pipe
+en: Drain pipe
+en: Power cable
+en: Drip hose
+
+[StrAreas]
+de: Rasen
+de: Blumenwiese
+de: Staudenbeet
+de: Gem\237sebeet
+de: Geh\232lzfl\212che
+de: Bodendecker
+de: Rindenmulch
+de: Kies
+de: Pflaster
+de: Platten
+de: Holzdeck
+de: Sand
+de: Wasser
+de: Offener Boden
+de: Asphalt / Beton
+en: Lawn
+en: Wildflower meadow
+en: Flower bed
+en: Vegetable bed
+en: Shrubbery
+en: Ground cover
+en: Bark mulch
+en: Gravel
+en: Paving
+en: Slabs
+en: Wooden deck
+en: Sand
+en: Water
+en: Bare soil
+en: Asphalt / concrete
+
+[StrHints]
+de: Neuer Plan: Grenzen ziehen, Haus und Fl\212chen anlegen, dann bepflanzen. Jetzt aktiv: GeoDraw-Werkzeug.
+de: Linie: von Anfang bis Ende ziehen, Enden rasten ein. Die n\212chste Linie am Ende der letzten beginnen.
+de: Tor: auf eine Linie dr\237cken und dorthin ziehen, wohin es aufgehen soll.
+de: Geb\212ude: von Ecke zu Ecke aufziehen.
+de: Leitung: von Anfang bis Ende ziehen.
+de: B\232schung: die obere Kante ziehen, das Gel\212nde f\212llt nach rechts ab.
+de: Fl\212che: von Ecke zu Ecke aufziehen.
+de: Oval: das umschlie\247ende Rechteck aufziehen.
+de: Freihand: Umriss mit gedr\237ckter Taste ziehen, beim Loslassen schlie\247t er sich.
+de: Vieleck: Ecke f\237r Ecke klicken. Klick auf die erste Ecke oder Eingabetaste schlie\247t.
+de: F\237llen: in eine Fl\212che klicken, die ringsum von Linien umschlossen ist.
+de: Weg: ziehen. Das n\212chste St\237ck schlie\247t am Ende an.
+de: Geschwungener Weg: Mittellinie mit gedr\237ckter Taste ziehen.
+de: ins Blatt klicken. Anderes St\237ck: Knopf Katalog.
+de: Reihe: vom ersten bis zum letzten St\237ck ziehen.
+de: Beschriften: Fl\212che, Geb\212ude, Linie oder Pflanze anklicken.
+de: Ma\247: von einem Punkt zum anderen ziehen.
+de: H\232henpunkt: ins Blatt klicken. Andere H\232he: Knopf H\232he und B\232schung.
+en: New plan: draw boundaries, add house and areas, then plant. Active now: GeoDraw tool.
+en: Line: drag from start to end, ends snap. Begin the next line at the end of the last one.
+en: Gate: press on a line and drag to the side it should open to.
+en: Building: drag from corner to corner.
+en: Pipe or cable: drag from start to end.
+en: Embankment: drag along the upper edge, the ground falls away to the right.
+en: Area: drag from corner to corner.
+en: Oval: drag the enclosing rectangle.
+en: Freehand: drag the outline, it closes when you release the button.
+en: Polygon: click corner by corner. Click the first corner or press Enter to close it.
+en: Fill: click in an area that is enclosed by lines on all sides.
+en: Path: drag. The next piece joins on at the end.
+en: Curved path: drag along the centre line.
+en: click in the sheet. Other item: Catalog button.
+en: Row: drag from the first to the last item.
+en: Label: click an area, building, line or plant.
+en: Dimension: drag from one point to another.
+en: Height mark: click in the sheet. Other height: button Height and embankment.
+
+[StrWords]
+de: L\212nge 
+de:   Winkel 
+de:  x 
+de: ,  Fl\212che 
+de: 
+de: bis zu den Enden: 
+de:  Ecke(n).  
+de: , Abstand 
+de:  St\237ck, Abstand 
+de: Erste Ecke oder Eingabetaste schlie\247t.
+en: Length 
+en:   Angle 
+en:  x 
+en: ,  Area 
+en: 
+en: to the ends: 
+en:  corner(s).  
+en: , spacing 
+en:  items, spacing 
+en: First corner or Enter closes.
+
+[StrPreset]
+de: Linie: 
+de: Tor: 
+de: Geb\212ude: 
+de: Leitung: 
+de: Fl\212che: 
+de: Weg: 
+de: Reihe: 
+de: H\232he: 
+de: B\232schung, Breite: 
+en: Line: 
+en: Gate: 
+en: Building: 
+en: Pipe or cable: 
+en: Area: 
+en: Path: 
+en: Row: 
+en: Height: 
+en: Embankment, width: 
+
+[StrNoLine]
+de: Hier ist kein Zaun, keine Mauer und keine Hecke, oder die Linie ist k\237rzer als das Tor. Tore bitte auf eine Linie setzen.
+en: There is no fence, wall or hedge here, or the line is shorter than the gate. Please place gates on a line.
+
+[StrNotClosed]
+de: Diese Fl\212che ist nicht ringsum von Linien umschlossen.\r\rGrenzen, Z\212une, Mauern, Hecken oder Beeteinfassungen m\237ssen sich an den Enden ber\237hren. Tipp: Das Ende einer Linie rastet am Ende der anderen ein.
+en: This area is not enclosed by lines on all sides.\r\rBoundaries, fences, walls, hedges or bed edgings must touch at their ends. Tip: the end of a line snaps to the end of another one.
+
+[StrNoObject]
+de: Hier liegt nichts, was sich beschriften l\212sst. Bitte eine Fl\212che, ein Geb\212ude, eine Linie oder eine Pflanze anklicken. Eigene Texte schreiben Sie mit dem Text-Werkzeug.
+en: There is nothing here that can be labelled. Please click an area, a building, a line or a plant. Write your own texts with the text tool.
+
+[StrSmall]
+de: Diese Ma\247e sind im eingestellten Ma\247stab zu klein oder zu gro\247 f\237r das Blatt.
+en: These dimensions are too small or too large for the sheet at the current scale.
+
+[StrRescale]
+de: Soll die vorhandene Zeichnung auf den neuen Ma\247stab umgerechnet werden?\r\rJa: alles beh\212lt seine wirkliche Gr\232\247e und wird auf dem Blatt gr\232\247er oder kleiner. Texte behalten ihre Schriftgr\232\247e.\rNein: die Zeichnung bleibt, wie sie ist; nur Neues bekommt den neuen Ma\247stab.
+en: Convert the existing drawing to the new scale?\r\rYes: everything keeps its real size and gets larger or smaller on the sheet. Texts keep their font size.\rNo: the drawing stays as it is; only new items use the new scale.
+
+[StrNoFrame]
+de: Dieser Plan hat noch kein Feld f\237r die Legende. Bitte zuerst im Men\237 Garten \"Plan einrichten\" aufrufen und Legende ankreuzen.
+en: This plan has no space for the legend yet. Please choose \"Set up plan\" in the Garden menu first and tick Legend.
+
+[StrLegendFull]
+de: Nicht alles passt in das Legendenfeld. Bitte ein gr\232\247eres Blatt w\212hlen. Vollst\212ndig ist die Pflanzen- und Materialliste.
+en: Not everything fits into the legend. Please choose a larger sheet. The plant and material list is complete.
+
+[StrLowSun]
+de: Zu dieser Zeit steht die Sonne tiefer als 5 Grad oder ist nicht aufgegangen. Bitte eine andere Uhrzeit w\212hlen.
+en: At this time the sun is lower than 5 degrees or has not risen. Please choose another time.
+
+[StrNoShadow]
+de: Auf dem Plan steht noch nichts, was Schatten wirft. Das tun Geb\212ude, B\212ume, Str\212ucher, Hecken, Mauern und Sichtschutz.
+en: There is nothing on the plan yet that casts a shadow. Buildings, trees, shrubs, hedges, walls and privacy screens do.
+
+[StrFrame]
+de: Legende
+en: Legend
+
+[StrData]
+de: Grundst\237ck / Objekt
+de: Bauherr
+de: Plan-Nr.
+de: Bearbeiter
+de: Datum
+de: Ma\247stab
+en: Plot / object
+en: Client
+en: Plan no.
+en: Drawn by
+en: Date
+en: Scale
+
+[StrList]
+de: PFLANZEN- UND MATERIALLISTE, Ma\247stab 1:
+de: Fl\212chen
+de: zusammen: 
+de: (noch keine)
+de: Geb\212ude
+de: Grenzen, Z\212une, Tore
+de: Leitungen
+de: Pflanzen
+de: , Saatgut etwa 
+de: , etwa 
+de:  Pflanzen
+de:  cbm bei 
+de:  cm Schicht
+de: Ausstattung
+de: Mengen sind Richtwerte. Fl\212chen und Geb\212ude, die auf einer gr\232\247eren Fl\212che liegen, sind dort abgezogen; \237berlappen sie nur teilweise, ist das eine N\212herung.
+en: PLANT AND MATERIAL LIST, scale 1:
+en: Areas
+en: total: 
+en: (none yet)
+en: Buildings
+en: Boundaries, fences, gates
+en: Pipes and cables
+en: Plants
+en: , about 
+en: , about 
+en:  plants
+en:  cu m at a depth of 
+en:  cm
+en: Equipment
+en: Quantities are approximate. Areas and buildings lying on a larger area are deducted there; if they overlap only partly, this is an approximation.
+
+[StrCheck]
+de: Verlangter Abstand zur Grenze: bis 2 m H\232he 
+de: , dar\237ber 
+de: Auf dem Plan ist keine Linie der Art Grundst\237cksgrenze. Bitte die Grenze mit dem Linien-Werkzeug ziehen.
+de:  zur Grenze, verlangt 
+de:  Geh\232lze und Hecken gepr\237ft, 
+de:  zu nah an der Grenze.
+de: Gemessen wird ab der Stammmitte, bei Hecken ab dem Rand. Es gilt das Nachbarrecht Ihres Landes; die Vorgabe 0,50 m und 2,00 m entspricht Sachsen innerhalb bebauter Ortsteile (Paragraf 8 S\212chsNRG).
+en: Required distance from the boundary: up to 2 m high 
+en: , higher 
+en: There is no line of the kind Plot boundary on the plan. Please draw the boundary with the line tool.
+en:  from the boundary, required 
+en:  trees, shrubs and hedges checked, 
+en:  too close to the boundary.
+en: Measured from the centre of the trunk, for hedges from the edge. The default values 0.50 m and 2.00 m follow the law of Saxony (Germany). Other rules may apply where you live; please change the values accordingly.
+
+[StrSun]
+de: Schatten am 21.
+de: , 
+de:  Uhr, Sonne 
+de:  Grad hoch: 
+de:  Schatten gezeichnet.
+en: Shadows on day 21 of month 
+en: , 
+en: , sun 
+en:  degrees high: 
+en:  shadows drawn.
+
+[UndoLine]
+de: Linie
+en: Line
+
+[UndoGate]
+de: Tor
+en: Gate
+
+[UndoHouse]
+de: Geb\212ude
+en: Building
+
+[UndoPipe]
+de: Leitung
+en: Pipe or cable
+
+[UndoSlope]
+de: B\232schung
+en: Embankment
+
+[UndoArea]
+de: Fl\212che
+en: Area
+
+[UndoPath]
+de: Weg
+en: Path
+
+[UndoSymbol]
+de: Pflanze/Ausstattung
+en: Plant/Equipment
+
+[UndoRow]
+de: Pflanzreihe
+en: Row of plants
+
+[UndoLabel]
+de: Beschriftung
+en: Label
+
+[UndoDim]
+de: Ma\247
+en: Dimension
+
+[UndoLevel]
+de: H\232henpunkt
+en: Height mark
+
+[UndoLegend]
+de: Legende
+en: Legend
+
+[UndoShadow]
+de: Schatten
+en: Shadows
+
+[HelpLine]
+de: Grenze, Zaun, Mauer oder Hecke ziehen
+en: Draw a boundary, fence, wall or hedge
+
+[HelpGate]
+de: Tor in Zaun, Mauer oder Hecke setzen
+en: Put a gate into a fence, wall or hedge
+
+[HelpHouse]
+de: Geb\212ude aufziehen
+en: Draw a building
+
+[HelpPipe]
+de: Leitung ziehen
+en: Draw a pipe or cable
+
+[HelpSlope]
+de: B\232schung ziehen
+en: Draw an embankment
+
+[HelpRect]
+de: Rechteckige Fl\212che aufziehen
+en: Draw a rectangular area
+
+[HelpOval]
+de: Ovale Fl\212che aufziehen
+en: Draw an oval area
+
+[HelpFree]
+de: Fl\212che freih\212ndig zeichnen
+en: Draw an area freehand
+
+[HelpPoly]
+de: Fl\212che Ecke f\237r Ecke setzen
+en: Draw an area corner by corner
+
+[HelpFill]
+de: Fl\212che zwischen Grenzen f\237llen
+en: Fill the area between boundaries
+
+[HelpPath]
+de: Geraden Weg ziehen
+en: Draw a straight path
+
+[HelpCurve]
+de: Geschwungenen Weg freih\212ndig ziehen
+en: Draw a curved path freehand
+
+[HelpSymbol]
+de: Pflanze oder Ausstattung einsetzen
+en: Place a plant or piece of equipment
+
+[HelpRow]
+de: Pflanzreihe ziehen
+en: Draw a row of plants
+
+[HelpLabel]
+de: Name und Fl\212che anschreiben
+en: Add name and area
+
+[HelpDim]
+de: Ma\247 ziehen
+en: Draw dimension
+
+[HelpLevel]
+de: H\232henpunkt setzen
+en: Place a height mark
+
+[GPPlanMenu]
+de: G|Garten
+en: G|Garden
+
+[GPMCatalog]
+de: K|Katalog: Pflanzen und Ausstattung...
+en: C|Catalog: plants and equipment...
+
+[GPMExact]
+de: N|Nach Ma\247 einsetzen...
+en: I|Insert by dimensions...
+
+[GPMLine]
+de: L|Linie nach Ma\247...
+en: L|Line by dimensions...
+
+[GPMLevel]
+de: B|B\232schung und H\232he...
+en: h|Height and embankment...
+
+[GPMSun]
+de: S|Sonne und Schatten...
+en: w|Sun and shadows...
+
+[GPMList]
+de: P|Pflanzen- und Materialliste...
+en: P|Plant and material list...
+
+[GPMCheck]
+de: G|Grenzabst\212nde pr\237fen...
+en: b|Check boundary distances...
+
+[GPMFrame]
+de: e|Plan einrichten...
+en: S|Set up plan...
+
+[GPMLegend]
+de: a|Legende aktualisieren
+en: U|Update legend
+
+[GPMRotate]
+de: d|Plan drehen (90 Grad)
+en: R|Rotate plan (90 degrees)
+
+[GPMCenter]
+de: z|Plan zentrieren
+en: e|Centre plan
+
+[GPMSelect]
+de: m|Zeichnung markieren (ohne Plankopf)
+en: k|Mark drawing (without title block)
+
+[GPToolMenu]
+de: W|Werkzeug
+en: T|Tool
+
+[GPT1]
+de: Z|Grenze, Zaun, Mauer, Hecke
+en: f|Boundary, fence, wall, hedge
+
+[GPT2]
+de: T|Tor
+en: G|Gate
+
+[GPT3]
+de: G|Geb\212ude
+en: B|Building
+
+[GPT4]
+de: L|Leitung
+en: P|Pipe or cable
+
+[GPT5]
+de: B|B\232schung
+en: E|Embankment
+
+[GPT6]
+de: F|Fl\212che, rechteckig
+en: A|Area, rectangular
+
+[GPT7]
+de: O|Oval
+en: O|Oval
+
+[GPT8]
+de: r|Freihandfl\212che
+en: d|Freehand area
+
+[GPT9]
+de: V|Vieleck
+en: y|Polygon
+
+[GPT10]
+de: U|Umschlossene Fl\212che f\237llen
+en: i|Fill enclosed area
+
+[GPT11]
+de: W|Weg, gerade
+en: s|Path, straight
+
+[GPT12]
+de: g|Weg, geschwungen
+en: c|Path, curved
+
+[GPT13]
+de: P|Pflanze oder Ausstattung
+en: t|Plant or equipment
+
+[GPT14]
+de: i|Pflanzreihe
+en: R|Row of plants
+
+[GPT15]
+de: s|Beschriften
+en: L|Label
+
+[GPT16]
+de: M|Ma\247
+en: n|Dimension
+
+[GPT17]
+de: H|H\232henpunkt
+en: H|Height mark
+
+[GPScaleMenu]
+de: M|Ma\247stab
+en: a|Scale
+
+[GPGridMenu]
+de: t|Gitter
+en: G|Grid
+
+[GPG0]
+de: kein Gitter
+en: no grid
+
+[GPSnapMenu]
+de: r|Einrasten auf
+en: n|Snap to
+
+[GPOptMenu]
+de: V|Vorgaben
+en: D|Defaults
+
+[GPO0]
+de: N|Nur rechtwinklig zeichnen
+en: r|Draw at right angles only
+
+[GPO1]
+de: L|An Linien und Ecken fangen
+en: S|Snap to lines and corners
+
+[GPO2]
+de: H|An Haus und Mauer r\237cken
+en: h|Align with house and wall
+
+[GPO3]
+de: F|Neue Fl\212chen beschriften
+en: L|Label new areas
+
+[GPO4]
+de: Q|Quadratmeter dazuschreiben
+en: q|Add square metres
+
+[GPO5]
+de: M|Muster in Fl\212chen
+en: P|Patterns in areas
+
+[GPO6]
+de: b|Farbig zeichnen
+en: o|Draw in colour
+
+[GPExactDialog]
+de: Nach Ma\247 einsetzen
+en: Insert by dimensions
+
+[GPXWhatBox]
+de: Was:
+en: What:
+
+[GPXW0]
+de: Grundst\237ck (vier Grenzen)
+en: Plot (four boundaries)
+
+[GPXW1]
+de: Geb\212ude
+en: Building
+
+[GPXW2]
+de: Fl\212che, rechteckig
+en: Area, rectangular
+
+[GPXW3]
+de: Fl\212che, oval
+en: Area, oval
+
+[GPXWidth]
+de: B|Breite (cm):
+en: W|Width (cm):
+
+[GPXDepth]
+de: T|Tiefe (cm):
+en: D|Depth (cm):
+
+[GPXAngle]
+de: D|Drehung (Grad):
+en: R|Rotation (degrees):
+
+[GPXNote]
+de: Geb\212udeart und Fl\212chenart kommen aus der Leiste.
+en: The bar sets the kind of building and area.
+
+[GPXOk]
+de: E|Einsetzen
+en: I|Insert
+
+[GPLineDialog]
+de: Linie nach Ma\247
+en: Line by dimensions
+
+[GPLLength]
+de: L|L\212nge (cm):
+en: L|Length (cm):
+
+[GPLDirBox]
+de: Richtung:
+en: Direction:
+
+[GPL0]
+de: rechts
+en: right
+
+[GPL1]
+de: unten
+en: down
+
+[GPL2]
+de: links
+en: left
+
+[GPL3]
+de: oben
+en: up
+
+[GPL4]
+de: Winkel
+en: angle
+
+[GPLAngle]
+de: W|Winkel (Grad, 0 = rechts, 90 = oben):
+en: A|Angle (degrees, 0 = right, 90 = up):
+
+[GPLNote]
+de: Beginnt am Ende der letzten Linie, sonst in der Mitte. Linienart: siehe Leiste.
+en: Starts at the end of the last line, otherwise in the centre. Kind of line: see bar.
+
+[GPLOk]
+de: z|Linie zeichnen
+en: r|Draw line
+
+[GPLevelDialog]
+de: H\232he und B\232schung
+en: Height and embankment
+
+[GPVLevel]
+de: H|H\232he des Punkts (cm \237ber Null):
+en: H|Height of the mark (cm above zero):
+
+[GPVSlope]
+de: B|Breite der B\232schung (cm):
+en: W|Width of embankment (cm):
+
+[GPVNote]
+de: Null ist frei w\212hlbar, zum Beispiel die Terrasse.
+en: Zero can be any level you like, for example the patio.
+
+[GPSunDialog]
+de: Sonne und Schatten
+en: Sun and shadows
+
+[GPUMonthBox]
+de: Am 21.:
+en: On day 21 of:
+
+[GPUM0]
+de: Januar
+en: January
+
+[GPUM1]
+de: Februar
+en: February
+
+[GPUM2]
+de: M\212rz
+en: March
+
+[GPUM3]
+de: April
+en: April
+
+[GPUM4]
+de: Mai
+en: May
+
+[GPUM5]
+de: Juni
+en: June
+
+[GPUM6]
+de: Juli
+en: July
+
+[GPUM7]
+de: August
+en: August
+
+[GPUM8]
+de: September
+en: September
+
+[GPUM9]
+de: Oktober
+en: October
+
+[GPUM10]
+de: November
+en: November
+
+[GPUM11]
+de: Dezember
+en: December
+
+[GPUHour]
+de: U|Uhrzeit, Stunde:
+en: T|Time, hour:
+
+[GPUMinute]
+de: M|Minute:
+en: M|Minute:
+
+[GPULat]
+de: B|Breitengrad (Nord):
+en: L|Latitude (north):
+
+[GPUNorth]
+de: N|Norden auf dem Blatt (Grad, 0 = oben, 90 = rechts):
+en: N|North on the sheet (degrees, 0 = up, 90 = right):
+
+[GPUNote]
+de: Uhrzeit MEZ, April bis Oktober Sommerzeit. Ebenes Gel\212nde, \237bliche H\232hen.
+en: Central European Time, summer time from April to October. Level ground, usual heights.
+
+[GPUOk]
+de: S|Schatten zeichnen
+en: s|Draw shadows
+
+[GPUClear]
+de: e|Schatten entfernen
+en: R|Remove shadows
+
+[GPSymDialog]
+de: Katalog: Pflanzen und Ausstattung
+en: Catalog: plants and equipment
+
+[GPYCatBox]
+de: Gruppe:
+en: Group:
+
+[GPC0]
+de: Laubb\212ume
+en: Broad-leaved trees
+
+[GPC1]
+de: Obst
+en: Fruit
+
+[GPC2]
+de: Nadelgeh\232lze
+en: Conifers
+
+[GPC3]
+de: Str\212ucher
+en: Shrubs
+
+[GPC4]
+de: Blumen und Gr\212ser
+en: Flowers and grasses
+
+[GPC5]
+de: Gem\237se und Kr\212uter
+en: Vegetables and herbs
+
+[GPC6]
+de: Bauten und Wege
+en: Structures and paths
+
+[GPC7]
+de: M\232bel und Spiel
+en: Furniture and play
+
+[GPC8]
+de: Wasser und Technik
+en: Water and technology
+
+[GPYWidth]
+de: B|Breite (cm):
+en: W|Width (cm):
+
+[GPYDepth]
+de: T|Tiefe (cm):
+en: D|Depth (cm):
+
+[GPYRotBox]
+de: Drehung:
+en: Rotation:
+
+[GPYR0]
+de: 0 Grad
+en: 0 degrees
+
+[GPYR1]
+de: 45 Grad
+en: 45 degrees
+
+[GPYR2]
+de: 90 Grad
+en: 90 degrees
+
+[GPYR3]
+de: 135 Grad
+en: 135 degrees
+
+[GPYR4]
+de: 180 Grad
+en: 180 degrees
+
+[GPYR5]
+de: 225 Grad
+en: 225 degrees
+
+[GPYR6]
+de: 270 Grad
+en: 270 degrees
+
+[GPYR7]
+de: 315 Grad
+en: 315 degrees
+
+[GPYNote]
+de: St\237ck w\212hlen, dann in den Plan klicken oder mit \"Reihe\" ziehen.
+en: Choose an item, then click in the plan or drag with \"Row\".
+
+[GPFrameDialog]
+de: Plan einrichten
+en: Set Up Plan
+
+[GPFFormatBox]
+de: Blatt
+en: Sheet
+
+[GPF0]
+de: DIN A3 quer
+en: A3 landscape
+
+[GPF1]
+de: DIN A3 hoch
+en: A3 portrait
+
+[GPF2]
+de: DIN A4 quer
+en: A4 landscape
+
+[GPF3]
+de: DIN A4 hoch
+en: A4 portrait
+
+[GPFOptBox]
+de: Auf dem Plan
+en: On the plan
+
+[GPFO1]
+de: Legende
+en: Legend
+
+[GPFO2]
+de: Nordpfeil
+en: North arrow
+
+[GPFO3]
+de: Ma\247stabsleiste
+en: Scale bar
+
+[GPFTitleText]
+de: Gartenplan
+en: Garden Plan
+
+[GPFTitle]
+de: T|Titel:
+en: T|Title:
+
+[GPFObject]
+de: G|Grundst\237ck / Objekt:
+en: P|Plot / object:
+
+[GPFOwner]
+de: h|Bauherr:
+en: C|Client:
+
+[GPFNumber]
+de: P|Plan-Nr.:
+en: n|Plan no.:
+
+[GPFAuthor]
+de: B|Bearbeiter:
+en: b|Drawn by:
+
+[GPFDate]
+de: D|Datum:
+en: D|Date:
+
+[GPFNote]
+de: Ein vorhandener Plankopf wird ersetzt, die Zeichnung bleibt.
+en: An existing title block is replaced, the drawing stays.
+
+[GPFOk]
+de: i|Einrichten
+en: S|Set Up
+
+[GPFCancel]
+de: Abbrechen
+en: Cancel
+
+[GPReportDialog]
+de: Bericht
+en: Report
+
+[GPIDist]
+de: Abstand zur Grenze (cm)
+en: Distance from boundary (cm)
+
+[GPILow]
+de: b|bis 2 m H\232he:
+en: u|up to 2 m high:
+
+[GPIHigh]
+de: d|dar\237ber:
+en: h|higher:
+
+[GPIList]
+de: L|Liste zeigen
+en: l|Show list
+
+[GPICheck]
+de: A|Abst\212nde pr\237fen
+en: d|Check distances
+
+# ---- gbar.goh ----
+
+[GBL0]
+de: Grundst\237cksgrenze
+en: Plot boundary
+
+[GBL1]
+de: Holzzaun
+en: Wooden fence
+
+[GBL2]
+de: Drahtzaun
+en: Wire fence
+
+[GBL3]
+de: Mauer
+en: Wall
+
+[GBL4]
+de: Hecke
+en: Hedge
+
+[GBL5]
+de: Sichtschutz
+en: Privacy screen
+
+[GBL6]
+de: Trockenmauer
+en: Dry stone wall
+
+[GBL7]
+de: Beeteinfassung
+en: Bed edging
+
+[GBK0]
+de: Gartent\237r
+en: Garden gate
+
+[GBK1]
+de: Tor, zweifl\237gelig
+en: Double gate
+
+[GBK2]
+de: Schiebetor
+en: Sliding gate
+
+[GBK3]
+de: Durchgang
+en: Opening
+
+[GBH0]
+de: Haus, Satteldach
+en: House, gable roof
+
+[GBH1]
+de: Haus, Walmdach
+en: House, hip roof
+
+[GBH2]
+de: Haus, Flachdach
+en: House, flat roof
+
+[GBH3]
+de: Garage
+en: Garage
+
+[GBH4]
+de: Gartenhaus
+en: Summer house
+
+[GBH5]
+de: Gew\212chshaus
+en: Greenhouse
+
+[GBH6]
+de: Carport
+en: Carport
+
+[GBH7]
+de: Nachbargeb\212ude
+en: Neighbouring building
+
+[GBP0]
+de: Wasserleitung
+en: Water pipe
+
+[GBP1]
+de: Abwasserleitung
+en: Drain pipe
+
+[GBP2]
+de: Stromkabel
+en: Power cable
+
+[GBP3]
+de: Tropfschlauch
+en: Drip hose
+
+[GBA0]
+de: Rasen
+en: Lawn
+
+[GBA1]
+de: Blumenwiese
+en: Wildflower meadow
+
+[GBA2]
+de: Staudenbeet
+en: Flower bed
+
+[GBA3]
+de: Gem\237sebeet
+en: Vegetable bed
+
+[GBA4]
+de: Geh\232lzfl\212che
+en: Shrubbery
+
+[GBA5]
+de: Bodendecker
+en: Ground cover
+
+[GBA6]
+de: Rindenmulch
+en: Bark mulch
+
+[GBA7]
+de: Kies
+en: Gravel
+
+[GBA8]
+de: Pflaster
+en: Paving
+
+[GBA9]
+de: Platten
+en: Slabs
+
+[GBA10]
+de: Holzdeck
+en: Wooden deck
+
+[GBA11]
+de: Sand
+en: Sand
+
+[GBA12]
+de: Wasser
+en: Water
+
+[GBA13]
+de: Offener Boden
+en: Bare soil
+
+[GBA14]
+de: Asphalt / Beton
+en: Asphalt / concrete
+
+[GBB0]
+de: Kies
+en: Gravel
+
+[GBB1]
+de: Pflaster
+en: Paving
+
+[GBB2]
+de: Platten
+en: Slabs
+
+[GBB3]
+de: Rindenmulch
+en: Bark mulch
+
+[GBB4]
+de: Holzdeck
+en: Wooden deck
+
+[GBB5]
+de: Asphalt / Beton
+en: Asphalt / concrete
+
+[GBB6]
+de: Rasen
+en: Lawn
+
+[GBR0]
+de: nach Pflanzenbreite
+en: by plant width
+
+[GBI0]
+de: kein Gitter
+en: no grid
+
+[GBO0]
+de: Nur rechtwinklig zeichnen
+en: Draw at right angles only
+
+[GBO1]
+de: An Linien und Ecken fangen
+en: Snap to lines and corners
+
+[GBO2]
+de: An Haus und Mauer r\237cken
+en: Align with house and wall
+
+[GBO3]
+de: Neue Fl\212chen beschriften
+en: Label new areas
+
+[GBO4]
+de: Quadratmeter dazuschreiben
+en: Add square metres
+
+[GBO5]
+de: Muster in Fl\212chen
+en: Patterns in areas
+
+[GBO6]
+de: Farbig zeichnen
+en: Draw in colour
+
+[NameBarBorder]
+de: Garten: Grenzen, Tore, Geb\212ude
+en: Garden: boundaries, gates, buildings
+
+[NameBarArea]
+de: Garten: Fl\212chen und Wege
+en: Garden: areas and paths
+
+[NameBarPlant]
+de: Garten: Pflanzen und Ausstattung
+en: Garden: plants and equipment
+
+[NameBarText]
+de: Garten: Beschriften, Ma\247, H\232he
+en: Garden: label, dimension, height
+
+[NameBarDialog]
+de: Garten: Katalog, Nach Ma\247
+en: Garden: catalog, by dimensions
+
+[NameBarPlan]
+de: Garten: Plankopf, Schatten, Listen
+en: Garden: title block, shadows, lists
+
+[NameBarSetLine]
+de: Garten: Linien-, Tor-, Geb\212udeart
+en: Garden: kind of line, gate, building
+
+[NameBarSetArea]
+de: Garten: Fl\212chen- und Wegewahl
+en: Garden: kind of area and path
+
+[NameBarSetPlan]
+de: Garten: Abstand, Ma\247stab, Gitter, Vorgaben
+en: Garden: spacing, scale, grid, defaults
+
+[HelpDoCatalog]
+de: Katalog: Pflanzen und Ausstattung w\212hlen
+en: Catalog: choose plants and equipment
+
+[HelpDoExact]
+de: Grundst\237ck, Geb\212ude oder Fl\212che nach Ma\247 einsetzen
+en: Insert plot, building or area by dimensions
+
+[HelpDoLine]
+de: Linie nach Ma\247
+en: Line by dimensions
+
+[HelpDoLevel]
+de: H\232he und B\232schung einstellen
+en: Set height and embankment
+
+[HelpDoFrame]
+de: Plan einrichten: Blatt, Plankopf, Legende
+en: Set up plan: sheet, title block, legend
+
+[HelpDoLegend]
+de: Legende aktualisieren
+en: Update legend
+
+[HelpDoSun]
+de: Sonne und Schatten
+en: Sun and shadows
+
+[HelpDoList]
+de: Pflanzen- und Materialliste
+en: Plant and material list
+
+[HelpDoCheck]
+de: Grenzabst\212nde pr\237fen
+en: Check distances from the boundary
+
+[HelpDoRotate]
+de: Plan um 90 Grad drehen
+en: Rotate plan by 90 degrees
+
+[HelpDoCenter]
+de: Plan zentrieren
+en: Centre plan
+
+[HelpPickLine]
+de: Linienart w\212hlen
+en: Choose kind of line
+
+[HelpPickGate]
+de: Art und Breite des Tors w\212hlen
+en: Choose kind and width of gate
+
+[HelpPickHouse]
+de: Geb\212udeart w\212hlen
+en: Choose kind of building
+
+[HelpPickPipe]
+de: Leitungsart w\212hlen
+en: Choose kind of pipe or cable
+
+[HelpPickArea]
+de: Fl\212chenart w\212hlen
+en: Choose kind of area
+
+[HelpPickPath]
+de: Belag und Breite der Wege w\212hlen
+en: Choose surface and width of paths
+
+[HelpPickSpace]
+de: Abstand in der Pflanzreihe w\212hlen
+en: Choose spacing in the row of plants
+
+[HelpPickScale]
+de: Ma\247stab w\212hlen
+en: Choose scale
+
+[HelpPickGrid]
+de: Gitter w\212hlen
+en: Choose grid
+
+[HelpPickSnap]
+de: Einrasten: Schrittweite w\212hlen
+en: Snap: choose step
+
+[HelpPickOpts]
+de: Vorgaben: Fangen, Muster, Beschriftung
+en: Defaults: snap, patterns, labels
+
+# ---- gsym.goh ----
+
+[StrSyms]
+de: Laubbaum, klein
+de: Laubbaum, gro\247
+de: Linde
+de: Eiche
+de: Birke
+de: Ahorn
+de: Kugelahorn
+de: Walnuss
+de: Magnolie
+de: Zierkirsche
+de: Apfelbaum
+de: Birnbaum
+de: Kirschbaum
+de: Pflaumenbaum
+de: Quitte
+de: Spalierobst
+de: Johannisbeere
+de: Stachelbeere
+de: Himbeere
+de: Brombeere
+de: Heidelbeere
+de: Weinrebe
+de: Fichte
+de: Tanne
+de: Kiefer
+de: Eibe
+de: Lebensbaum
+de: S\212ulenwacholder
+de: Kriechwacholder
+de: Zwergkiefer
+de: Zuckerhutfichte
+de: Strauch
+de: Flieder
+de: Forsythie
+de: Hortensie
+de: Rhododendron
+de: Schmetterlingsflieder
+de: Felsenbirne
+de: Hasel
+de: Holunder
+de: Kirschlorbeer
+de: Buchsbaum
+de: Rosenstrauch
+de: Kletterrose
+de: Kletterpflanze
+de: Staude
+de: Lavendel
+de: Pfingstrose
+de: Sonnenhut
+de: Rittersporn
+de: Funkie (Hosta)
+de: Farn
+de: Ziergras
+de: Tulpen, Gruppe
+de: Sonnenblume
+de: Seerose
+de: Pflanzk\237bel
+de: Tomate
+de: Gurke
+de: K\237rbis / Zucchini
+de: Kohl
+de: Salat
+de: Kartoffel
+de: Stangenbohnen
+de: Erdbeere
+de: Rhabarber
+de: Kr\212uter
+de: Hochbeet
+de: Fr\237hbeet
+de: Komposter
+de: Ger\212teschrank
+de: Pavillon
+de: Pergola
+de: Rankgitter
+de: Treppe, 5 Stufen
+de: Trittplatte
+de: Findling
+de: M\237lltonne
+de: Holzstapel
+de: Auto
+de: Fahrrad
+de: Gartentisch, 4 St\237hle
+de: Gartentisch, 6 St\237hle
+de: Runder Tisch, 4 St\237hle
+de: Gartenbank
+de: Liege
+de: Strandkorb
+de: Hollywoodschaukel
+de: H\212ngematte
+de: Sonnenschirm
+de: Grill
+de: Feuerstelle
+de: W\212schespinne
+de: Sandkasten
+de: Schaukel
+de: Rutsche
+de: Trampolin
+de: Spielhaus
+de: Tischtennisplatte
+de: Regentonne
+de: Zisterne
+de: Schwimmbecken
+de: Rundbecken
+de: Brunnen
+de: Springbrunnen
+de: Vogeltr\212nke
+de: Wasserhahn
+de: Regner, Kreis
+de: Gartenleuchte
+de: Au\247ensteckdose
+de: Schachtdeckel
+de: W\212rmepumpe
+de: Bienenstock
+de: Nordpfeil
+en: Tree, small
+en: Tree, large
+en: Lime tree
+en: Oak
+en: Birch
+en: Maple
+en: Globe maple
+en: Walnut
+en: Magnolia
+en: Flowering cherry
+en: Apple tree
+en: Pear tree
+en: Cherry tree
+en: Plum tree
+en: Quince
+en: Espalier fruit
+en: Redcurrant
+en: Gooseberry
+en: Raspberry
+en: Blackberry
+en: Blueberry
+en: Grapevine
+en: Spruce
+en: Fir
+en: Pine
+en: Yew
+en: Arborvitae
+en: Columnar juniper
+en: Creeping juniper
+en: Dwarf pine
+en: Dwarf Alberta spruce
+en: Shrub
+en: Lilac
+en: Forsythia
+en: Hydrangea
+en: Rhododendron
+en: Butterfly bush
+en: Juneberry
+en: Hazel
+en: Elder
+en: Cherry laurel
+en: Box
+en: Rose bush
+en: Climbing rose
+en: Climbing plant
+en: Perennial
+en: Lavender
+en: Peony
+en: Coneflower
+en: Delphinium
+en: Hosta
+en: Fern
+en: Ornamental grass
+en: Tulips, group
+en: Sunflower
+en: Water lily
+en: Plant tub
+en: Tomato
+en: Cucumber
+en: Pumpkin / courgette
+en: Cabbage
+en: Lettuce
+en: Potato
+en: Runner beans
+en: Strawberry
+en: Rhubarb
+en: Herbs
+en: Raised bed
+en: Cold frame
+en: Compost bin
+en: Tool shed
+en: Pavilion
+en: Pergola
+en: Trellis
+en: Stairs, 5 steps
+en: Stepping stone
+en: Boulder
+en: Dustbin
+en: Wood pile
+en: Car
+en: Bicycle
+en: Garden table, 4 chairs
+en: Garden table, 6 chairs
+en: Round table, 4 chairs
+en: Garden bench
+en: Lounger
+en: Beach chair
+en: Garden swing seat
+en: Hammock
+en: Parasol
+en: Barbecue
+en: Fire pit
+en: Rotary clothes line
+en: Sandpit
+en: Swing
+en: Slide
+en: Trampoline
+en: Playhouse
+en: Table tennis table
+en: Water butt
+en: Cistern
+en: Swimming pool
+en: Round pool
+en: Well
+en: Fountain
+en: Bird bath
+en: Water tap
+en: Sprinkler, circle
+en: Garden light
+en: Outdoor socket
+en: Manhole cover
+en: Heat pump
+en: Beehive
+en: North arrow
+
+[StrInfo]
+de: bis 8 m
+de: bis 20 m, Schattenspender
+de: bis 30 m, bl\237ht im Juni, Bienen
+de: bis 30 m, sonnig, viel Platz
+de: bis 25 m, sonnig
+de: bis 25 m, Herbstfarbe
+de: bis 6 m, runde Krone
+de: bis 25 m, Ernte Sept.-Okt.
+de: bis 6 m, bl\237ht im April
+de: bis 8 m, bl\237ht im April
+de: Halbstamm, Ernte Aug.-Okt.
+de: Halbstamm, Ernte Aug.-Okt.
+de: Ernte Juni-Juli
+de: Ernte Juli-Sept.
+de: Ernte im Oktober
+de: an S\237d- oder Westwand
+de: Ernte Juni-Juli
+de: Ernte Juni-Juli
+de: Reihe am Draht, Juni-Okt.
+de: am Rankgitter, Juli-Okt.
+de: saurer Boden, Juli-Aug.
+de: S\237dwand, Ernte Sept.-Okt.
+de: bis 30 m und mehr
+de: bis 30 m und mehr
+de: bis 30 m, sonnig
+de: schattenfest, giftig
+de: S\212ule, giftig
+de: schmal, sonnig
+de: Bodendecker, sonnig
+de: langsam, sonnig
+de: langsam, Kegel
+de: bis 3 m
+de: bis 6 m, bl\237ht im Mai
+de: bis 3 m, bl\237ht M\212rz-April
+de: halbschattig, Juni-Sept.
+de: saurer Boden, Mai, giftig
+de: sonnig, Juli-Sept.
+de: bl\237ht im April, Beeren
+de: bis 6 m, N\237sse Sept.-Okt.
+de: bis 7 m, bl\237ht Juni
+de: immergr\237n, giftig
+de: immergr\237n, Schnitt, giftig
+de: sonnig, Juni-Sept.
+de: Rankhilfe, Juni-Sept.
+de: an Wand oder Pergola
+de: mehrj\212hrig
+de: sonnig, trocken, Juni-Aug.
+de: sonnig, Mai-Juni
+de: sonnig, Juli-Okt.
+de: sonnig, Juni-Juli, giftig
+de: schattig
+de: schattig, feucht
+de: sonnig
+de: Zwiebeln im Herbst, April-Mai
+de: sonnig, einj\212hrig, Juli-Okt.
+de: im Teich, Juni-Sept.
+de: auf der Terrasse
+de: ab Mitte Mai, Regenschutz
+de: ab Mitte Mai, warm
+de: ab Mitte Mai, n\212hrstoffreich
+de: n\212hrstoffreich
+de: ab M\212rz, in Folgen s\212en
+de: legen ab April
+de: ab Mitte Mai, Stange
+de: pflanzen im August
+de: Ernte April bis Juni
+de: sonnig, nahe der K\237che
+en: up to 8 m
+en: up to 20 m, gives shade
+en: up to 30 m, flowers in June, bees
+en: up to 30 m, sunny, much space
+en: up to 25 m, sunny
+en: up to 25 m, autumn colour
+en: up to 6 m, round crown
+en: up to 25 m, harvest Sept-Oct
+en: up to 6 m, flowers in April
+en: up to 8 m, flowers in April
+en: half-standard, harvest Aug-Oct
+en: half-standard, harvest Aug-Oct
+en: harvest June-July
+en: harvest July-Sept
+en: harvest in October
+en: on south or west wall
+en: harvest June-July
+en: harvest June-July
+en: row on wires, June-Oct
+en: on a trellis, July-Oct
+en: acid soil, July-Aug
+en: south wall, harvest Sept-Oct
+en: up to 30 m and more
+en: up to 30 m and more
+en: up to 30 m, sunny
+en: tolerates shade, poisonous
+en: column, poisonous
+en: narrow, sunny
+en: ground cover, sunny
+en: slow, sunny
+en: slow, cone
+en: up to 3 m
+en: up to 6 m, flowers in May
+en: up to 3 m, flowers March-April
+en: partial shade, June-Sept
+en: acid soil, May, poisonous
+en: sunny, July-Sept
+en: flowers in April, berries
+en: up to 6 m, nuts Sept-Oct
+en: up to 7 m, flowers in June
+en: evergreen, poisonous
+en: evergreen, trimming, poisonous
+en: sunny, June-Sept
+en: needs support, June-Sept
+en: on wall or pergola
+en: perennial
+en: sunny, dry, June-Aug
+en: sunny, May-June
+en: sunny, July-Oct
+en: sunny, June-July, poisonous
+en: shady
+en: shady, moist
+en: sunny
+en: bulbs in autumn, April-May
+en: sunny, annual, July-Oct
+en: in the pond, June-Sept
+en: on the patio
+en: from mid-May, shelter from rain
+en: from mid-May, warm
+en: from mid-May, rich soil
+en: rich soil
+en: from March, sow in succession
+en: plant from April
+en: from mid-May, pole
+en: plant in August
+en: harvest April to June
+en: sunny, near the kitchen
