@@ -1,0 +1,807 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  DATEI:     gsym.goh  -  Katalog: Pflanzen, Bauten, Moebel, Technik
+ *
+ *  Jedes Stueck ist eine kurze Liste einfacher Formen. Die Koordinaten
+ *  sind Prozent der Breite (x) und Tiefe (y), damit es sich in beliebiger
+ *  Groesse einsetzen laesst. Oben (y = 0) ist die Rueckseite, mit der es
+ *  an einer Wand steht. Ins Blatt kommt es als eine Grafikfolge
+ *  (GString), also als ein einziges Objekt.
+ *
+ *  NEUES STUECK ERGAENZEN
+ *    1. Formen als eName[] hinschreiben (sie sollen alle vier Raender
+ *       beruehren, denn aus der Groesse des Objekts wird spaeter die
+ *       wirkliche Groesse berechnet),
+ *    2. Zeile in syms[]: Gruppe, Breite und Tiefe in cm, Hoehe in dm
+ *       (fuer den Schatten, 0 = keiner), Formen,
+ *    3. Namen an derselben Stelle in StrSyms, bei Pflanzen auch die Angabe
+ *       in StrInfo.
+ *  Die Stuecke einer Gruppe stehen hintereinander. In gespeicherten Plaenen
+ *  steht die Nummer des Stuecks: Wer mitten in der Tabelle etwas einfuegt,
+ *  macht aus alten Apfelbaeumen Birnbaeume. Nach der ersten Ausgabe neue
+ *  Stuecke darum nur ganz am Ende anfuegen (eigene Gruppe).
+ *
+ *  SPDX-License-Identifier: Apache-2.0
+ *  2026 (c) Johannes Moeller, Syhra
+ *
+ ***********************************************************************/
+
+@start StringsUI, data;
+/* Namen, durch | getrennt, Reihenfolge wie syms[] */
+@chunk char StrSyms[] =
+    "Laubbaum, klein|Laubbaum, gro\247|Linde|Eiche|Birke|Ahorn|"
+    "Kugelahorn|Walnuss|Magnolie|Zierkirsche|Apfelbaum|Birnbaum|"
+    "Kirschbaum|Pflaumenbaum|Quitte|Spalierobst|Johannisbeere|"
+    "Stachelbeere|Himbeere|Brombeere|Heidelbeere|Weinrebe|Fichte|"
+    "Tanne|Kiefer|Eibe|Lebensbaum|S\212ulenwacholder|"
+    "Kriechwacholder|Zwergkiefer|Zuckerhutfichte|Strauch|Flieder|"
+    "Forsythie|Hortensie|Rhododendron|Schmetterlingsflieder|"
+    "Felsenbirne|Hasel|Holunder|Kirschlorbeer|Buchsbaum|"
+    "Rosenstrauch|Kletterrose|Kletterpflanze|Staude|Lavendel|"
+    "Pfingstrose|Sonnenhut|Rittersporn|Funkie (Hosta)|Farn|"
+    "Ziergras|Tulpen, Gruppe|Sonnenblume|Seerose|Pflanzk\237bel|"
+    "Tomate|Gurke|K\237rbis / Zucchini|Kohl|Salat|Kartoffel|"
+    "Stangenbohnen|Erdbeere|Rhabarber|Kr\212uter|Hochbeet|"
+    "Fr\237hbeet|Komposter|Ger\212teschrank|Pavillon|Pergola|"
+    "Rankgitter|Treppe, 5 Stufen|Trittplatte|Findling|M\237lltonne|"
+    "Holzstapel|Auto|Fahrrad|Gartentisch, 4 St\237hle|"
+    "Gartentisch, 6 St\237hle|Runder Tisch, 4 St\237hle|Gartenbank|"
+    "Liege|Strandkorb|Hollywoodschaukel|H\212ngematte|Sonnenschirm|"
+    "Grill|Feuerstelle|W\212schespinne|Sandkasten|Schaukel|Rutsche|"
+    "Trampolin|Spielhaus|Tischtennisplatte|Regentonne|Zisterne|"
+    "Schwimmbecken|Rundbecken|Brunnen|Springbrunnen|Vogeltr\212nke|"
+    "Wasserhahn|Regner, Kreis|Gartenleuchte|Au\247ensteckdose|"
+    "Schachtdeckel|W\212rmepumpe|Bienenstock|Nordpfeil";
+
+/* Angaben zu den Pflanzen (die ersten N_PLANT Stuecke) */
+@chunk char StrInfo[] =
+    "bis 8 m|bis 20 m, Schattenspender|"
+    "bis 30 m, bl\237ht im Juni, Bienen|"
+    "bis 30 m, sonnig, viel Platz|bis 25 m, sonnig|"
+    "bis 25 m, Herbstfarbe|bis 6 m, runde Krone|"
+    "bis 25 m, Ernte Sept.-Okt.|bis 6 m, bl\237ht im April|"
+    "bis 8 m, bl\237ht im April|Halbstamm, Ernte Aug.-Okt.|"
+    "Halbstamm, Ernte Aug.-Okt.|Ernte Juni-Juli|Ernte Juli-Sept.|"
+    "Ernte im Oktober|an S\237d- oder Westwand|Ernte Juni-Juli|"
+    "Ernte Juni-Juli|Reihe am Draht, Juni-Okt.|"
+    "am Rankgitter, Juli-Okt.|saurer Boden, Juli-Aug.|"
+    "S\237dwand, Ernte Sept.-Okt.|bis 30 m und mehr|"
+    "bis 30 m und mehr|bis 30 m, sonnig|schattenfest, giftig|"
+    "S\212ule, giftig|schmal, sonnig|Bodendecker, sonnig|"
+    "langsam, sonnig|langsam, Kegel|bis 3 m|"
+    "bis 6 m, bl\237ht im Mai|bis 3 m, bl\237ht M\212rz-April|"
+    "halbschattig, Juni-Sept.|saurer Boden, Mai, giftig|"
+    "sonnig, Juli-Sept.|bl\237ht im April, Beeren|"
+    "bis 6 m, N\237sse Sept.-Okt.|bis 7 m, bl\237ht Juni|"
+    "immergr\237n, giftig|immergr\237n, Schnitt, giftig|"
+    "sonnig, Juni-Sept.|Rankhilfe, Juni-Sept.|an Wand oder Pergola|"
+    "mehrj\212hrig|sonnig, trocken, Juni-Aug.|sonnig, Mai-Juni|"
+    "sonnig, Juli-Okt.|sonnig, Juni-Juli, giftig|schattig|"
+    "schattig, feucht|sonnig|Zwiebeln im Herbst, April-Mai|"
+    "sonnig, einj\212hrig, Juli-Okt.|im Teich, Juni-Sept.|"
+    "auf der Terrasse|ab Mitte Mai, Regenschutz|ab Mitte Mai, warm|"
+    "ab Mitte Mai, n\212hrstoffreich|n\212hrstoffreich|"
+    "ab M\212rz, in Folgen s\212en|legen ab April|"
+    "ab Mitte Mai, Stange|pflanzen im August|Ernte April bis Juni|"
+    "sonnig, nahe der K\237che";
+@end StringsUI;
+
+#define N_PLANT     67          /* so viele Stuecke sind Pflanzen */
+#define N_WOODY     45          /* davon Gehoelze (Grenzabstand) */
+#define SYM_NORTH   113         /* Nordpfeil */
+
+/* Formen */
+#define E_END       0
+#define E_RECT      1           /* Rechteck mit Rand */
+#define E_BAR       2           /* Rechteck ohne Rand */
+#define E_ROUND     3           /* Rechteck mit runden Ecken */
+#define E_ELL       4           /* Ellipse */
+#define E_CROWN     5           /* Laubkrone: 8 flache Bogen */
+#define E_FLOWER    6           /* Bluete: 4 tiefe Blaetter */
+#define E_STAR      7           /* Nadelbaum: 12 Zacken */
+#define E_LINE      8           /* Linie, f = Farbe */
+#define E_RAYS      9           /* Strahlen aus der Mitte, f = Anzahl */
+
+typedef struct {
+    byte t;                     /* E_... */
+    byte x1, y1, x2, y2;        /* Prozent von Breite und Tiefe */
+    byte f;                     /* Farbe C_..., bei E_RAYS die Anzahl */
+} SymEl;
+
+typedef struct {
+    byte cat;                   /* Gruppe wie in GPYCat */
+    word w, h;                  /* uebliche Breite und Tiefe in cm */
+    word dm;                    /* Hoehe in dm fuer Schatten und Abstand */
+    const SymEl *el;            /* Formen */
+} SymDef;
+
+/* Kurzschreibweise fuer die Tabellen */
+#define R(a,b,c,d,f)  { E_RECT, a, b, c, d, f }
+#define H(a,b,c,d,f)  { E_BAR, a, b, c, d, f }
+#define O(a,b,c,d,f)  { E_ROUND, a, b, c, d, f }
+#define E(a,b,c,d,f)  { E_ELL, a, b, c, d, f }
+#define W(a,b,c,d,f)  { E_CROWN, a, b, c, d, f }
+#define B(a,b,c,d,f)  { E_FLOWER, a, b, c, d, f }
+#define N(a,b,c,d,f)  { E_STAR, a, b, c, d, f }
+#define L(a,b,c,d,f)  { E_LINE, a, b, c, d, f }
+#define X(a,b,c,d,n)  { E_RAYS, a, b, c, d, n }
+#define END           { E_END, 0, 0, 0, 0, 0 }
+
+static const SymEl eLaubK[] = {
+    W(0,0,100,100,C_LEAF1), W(18,18,74,74,C_LEAF2), E(46,46,54,54,C_UMBER),
+    END };
+static const SymEl eLaubG[] = {
+    W(0,0,100,100,C_LEAF1), W(16,14,72,70,C_LEAF2), W(44,42,88,86,C_LEAF2),
+    E(46,46,54,54,C_UMBER), END };
+static const SymEl eEiche[] = {
+    W(0,0,100,100,C_LEAF2), W(12,12,58,58,C_LEAF1), W(48,16,90,58,C_LEAF1),
+    W(26,46,74,92,C_LEAF1), E(46,46,54,54,C_UMBER), END };
+static const SymEl eBirke[] = {
+    W(0,0,100,100,C_LEAF1), X(12,12,88,88,8), E(45,45,55,55,C_WHT), END };
+static const SymEl eAhorn[] = {
+    N(0,0,100,100,C_LEAF1), W(20,20,80,80,C_ORNG), E(46,46,54,54,C_UMBER),
+    END };
+static const SymEl eKugel[] = {
+    E(0,0,100,100,C_LEAF2), E(14,14,74,74,C_LEAF1), E(46,46,54,54,C_UMBER),
+    END };
+static const SymEl eMagnol[] = {
+    W(0,0,100,100,C_LEAF1), E(23,21,37,35,C_ROSE), E(55,15,69,29,C_ROSE),
+    E(73,41,87,55,C_ROSE), E(59,69,73,83,C_ROSE), E(27,71,41,85,C_ROSE),
+    E(11,47,25,61,C_ROSE), E(41,43,55,57,C_ROSE), END };
+static const SymEl eZierk[] = {
+    W(0,0,100,100,C_ROSE), E(24,22,36,34,C_WHT), E(56,16,68,28,C_WHT),
+    E(74,42,86,54,C_WHT), E(60,70,72,82,C_WHT), E(28,72,40,84,C_WHT),
+    E(12,48,24,60,C_WHT), E(42,44,54,56,C_WHT), E(46,46,54,54,C_UMBER), END };
+static const SymEl eApfel[] = {
+    W(0,0,100,100,C_LEAF1), W(20,20,80,80,C_LEAF2), E(25,23,35,33,C_CRIM),
+    E(57,17,67,27,C_CRIM), E(75,43,85,53,C_CRIM), E(61,71,71,81,C_CRIM),
+    E(29,73,39,83,C_CRIM), E(13,49,23,59,C_CRIM), E(46,46,54,54,C_UMBER),
+    END };
+static const SymEl eBirne[] = {
+    W(0,0,100,100,C_LEAF1), W(20,20,80,80,C_LEAF2), E(25,23,35,33,C_YEL),
+    E(57,17,67,27,C_YEL), E(75,43,85,53,C_YEL), E(61,71,71,81,C_YEL),
+    E(29,73,39,83,C_YEL), E(13,49,23,59,C_YEL), E(46,46,54,54,C_UMBER), END };
+static const SymEl eKirsche[] = {
+    W(0,0,100,100,C_LEAF2), E(26,24,34,32,C_CRIM), E(58,18,66,26,C_CRIM),
+    E(76,44,84,52,C_CRIM), E(62,72,70,80,C_CRIM), E(30,74,38,82,C_CRIM),
+    E(14,50,22,58,C_CRIM), E(44,32,52,40,C_CRIM), E(48,60,56,68,C_CRIM),
+    E(46,46,54,54,C_UMBER), END };
+static const SymEl ePflaume[] = {
+    W(0,0,100,100,C_LEAF1), W(20,20,80,80,C_LEAF2), E(25,23,35,33,C_LILA),
+    E(57,17,67,27,C_LILA), E(75,43,85,53,C_LILA), E(61,71,71,81,C_LILA),
+    E(29,73,39,83,C_LILA), E(13,49,23,59,C_LILA), E(46,46,54,54,C_UMBER),
+    END };
+static const SymEl eSpalier[] = {
+    O(0,20,100,100,C_LEAF1), L(0,60,100,60,C_UMBER), L(50,20,50,100,C_UMBER),
+    L(25,30,25,90,C_UMBER), L(75,30,75,90,C_UMBER), L(0,0,100,0,C_UMBER),
+    E(10,31,14,49,C_CRIM), E(36,69,40,87,C_CRIM), E(60,33,64,51,C_CRIM),
+    E(86,67,90,85,C_CRIM), END };
+static const SymEl eJohann[] = {
+    W(0,0,100,100,C_LEAF2), E(26,24,34,32,C_CRIM), E(58,18,66,26,C_CRIM),
+    E(76,44,84,52,C_CRIM), E(62,72,70,80,C_CRIM), E(30,74,38,82,C_CRIM),
+    E(14,50,22,58,C_CRIM), E(44,46,52,54,C_CRIM), END };
+static const SymEl eStachel[] = {
+    W(0,0,100,100,C_LEAF2), E(24,22,36,34,C_LEAF1), E(56,16,68,28,C_LEAF1),
+    E(74,42,86,54,C_LEAF1), E(60,70,72,82,C_LEAF1), E(28,72,40,84,C_LEAF1),
+    E(12,48,24,60,C_LEAF1), E(42,44,54,56,C_LEAF1), END };
+static const SymEl eHimbeer[] = {
+    W(0,0,100,100,C_LEAF1), E(26,26,38,38,C_ROSE), E(62,24,74,36,C_ROSE),
+    E(68,60,80,72,C_ROSE), E(34,68,46,80,C_ROSE), E(44,44,56,56,C_ROSE),
+    L(0,50,100,50,C_DARK), END };
+static const SymEl eHeidel[] = {
+    W(0,0,100,100,C_LEAF2), E(25,23,35,33,C_AZUR), E(57,17,67,27,C_AZUR),
+    E(75,43,85,53,C_AZUR), E(61,71,71,81,C_AZUR), E(29,73,39,83,C_AZUR),
+    E(13,49,23,59,C_AZUR), E(43,45,53,55,C_AZUR), END };
+static const SymEl eWein[] = {
+    W(0,0,52,100,C_LEAF1), W(48,0,100,100,C_LEAF1), L(0,50,100,50,C_UMBER),
+    E(16,25,20,43,C_LILA), E(32,61,36,79,C_LILA), E(64,21,68,39,C_LILA),
+    E(80,59,84,77,C_LILA), END };
+static const SymEl eNadel[] = {
+    N(0,0,100,100,C_CONI), N(20,20,80,80,C_LEAF3), X(0,0,100,100,12),
+    E(47,47,53,53,C_UMBER), END };
+static const SymEl eKiefer[] = {
+    N(0,0,100,100,C_LEAF2), N(14,14,60,60,C_CONI), N(42,42,86,86,C_CONI),
+    E(46,46,54,54,C_UMBER), END };
+static const SymEl eSaeule[] = {
+    N(0,0,100,100,C_CONI), E(22,22,78,78,C_LEAF3), E(44,44,56,56,C_CONI),
+    END };
+static const SymEl eKriech[] = {
+    N(0,0,100,100,C_BLUEGR), N(18,18,82,82,C_CONI), X(10,10,90,90,8), END };
+static const SymEl eStrauch[] = {
+    W(0,0,100,100,C_LEAF2), W(20,20,80,80,C_LEAF1), E(46,46,54,54,C_LEAF3),
+    END };
+static const SymEl eStrLila[] = {
+    W(0,0,100,100,C_LEAF2), E(22,20,38,36,C_LILA), E(54,14,70,30,C_LILA),
+    E(72,40,88,56,C_LILA), E(58,68,74,84,C_LILA), E(26,70,42,86,C_LILA),
+    E(10,46,26,62,C_LILA), E(40,42,56,58,C_LILA), END };
+static const SymEl eStrGelb[] = {
+    W(0,0,100,100,C_LEAF2), E(22,20,38,36,C_YEL), E(54,14,70,30,C_YEL),
+    E(72,40,88,56,C_YEL), E(58,68,74,84,C_YEL), E(26,70,42,86,C_YEL),
+    E(10,46,26,62,C_YEL), E(40,42,56,58,C_YEL), END };
+static const SymEl eStrBlau[] = {
+    W(0,0,100,100,C_LEAF2), E(22,20,38,36,C_AZUR), E(54,14,70,30,C_AZUR),
+    E(72,40,88,56,C_AZUR), E(58,68,74,84,C_AZUR), E(26,70,42,86,C_AZUR),
+    E(10,46,26,62,C_AZUR), E(40,42,56,58,C_AZUR), END };
+static const SymEl eStrRosa[] = {
+    W(0,0,100,100,C_LEAF2), E(22,20,38,36,C_ROSE), E(54,14,70,30,C_ROSE),
+    E(72,40,88,56,C_ROSE), E(58,68,74,84,C_ROSE), E(26,70,42,86,C_ROSE),
+    E(10,46,26,62,C_ROSE), E(40,42,56,58,C_ROSE), END };
+static const SymEl eStrWeiss[] = {
+    W(0,0,100,100,C_LEAF2), E(22,20,38,36,C_WHT), E(54,14,70,30,C_WHT),
+    E(72,40,88,56,C_WHT), E(58,68,74,84,C_WHT), E(26,70,42,86,C_WHT),
+    E(10,46,26,62,C_WHT), E(40,42,56,58,C_WHT), END };
+static const SymEl eStrImm[] = {
+    W(0,0,100,100,C_LEAF3), W(18,18,82,82,C_LEAF2), END };
+static const SymEl eRose[] = {
+    W(0,0,100,100,C_LEAF2), E(23,23,41,41,C_CRIM), E(59,21,77,39,C_CRIM),
+    E(65,57,83,75,C_CRIM), E(31,65,49,83,C_CRIM), E(41,41,59,59,C_CRIM),
+    END };
+static const SymEl eKletter[] = {
+    O(0,0,100,100,C_LEAF2), E(8,22,16,46,C_ROSE), E(26,54,34,78,C_ROSE),
+    E(46,22,54,46,C_ROSE), E(66,54,74,78,C_ROSE), E(84,22,92,46,C_ROSE),
+    END };
+static const SymEl eKletterG[] = {
+    W(0,0,36,100,C_LEAF2), W(32,0,68,100,C_LEAF2), W(64,0,100,100,C_LEAF2),
+    L(0,0,100,0,C_DARK), END };
+static const SymEl eStaude[] = {
+    B(0,0,100,100,C_ROSE), E(36,36,64,64,C_YEL), END };
+static const SymEl eLavend[] = {
+    W(0,0,100,100,C_BLUEGR), E(22,20,38,36,C_LILA), E(54,14,70,30,C_LILA),
+    E(72,40,88,56,C_LILA), E(58,68,74,84,C_LILA), E(26,70,42,86,C_LILA),
+    E(10,46,26,62,C_LILA), E(40,42,56,58,C_LILA), END };
+static const SymEl ePfingst[] = {
+    W(0,0,100,100,C_LEAF2), B(16,16,58,58,C_ROSE), B(46,44,88,86,C_ROSE),
+    END };
+static const SymEl eSonnenh[] = {
+    B(0,0,100,100,C_YEL), E(32,32,68,68,C_UMBER), END };
+static const SymEl eRitter[] = {
+    W(0,0,100,100,C_LEAF1), E(21,21,43,43,C_AZUR), E(57,19,79,41,C_AZUR),
+    E(63,55,85,77,C_AZUR), E(29,63,51,85,C_AZUR), E(39,39,61,61,C_AZUR),
+    END };
+static const SymEl eFunkie[] = {
+    B(0,0,100,100,C_BLUEGR), B(22,22,78,78,C_LEAF1), END };
+static const SymEl eFarn[] = {
+    N(0,0,100,100,C_LEAF1), X(0,0,100,100,12), END };
+static const SymEl eGras[] = {
+    X(0,0,100,100,16), X(18,18,82,82,8), E(40,40,60,60,C_SAND), END };
+static const SymEl eTulpen[] = {
+    E(0,0,100,100,C_LEAF1), E(40,8,60,28,C_CRIM), E(70,32,90,52,C_YEL),
+    E(60,66,80,86,C_ROSE), E(20,66,40,86,C_CRIM), E(10,32,30,52,C_YEL),
+    E(40,40,60,60,C_ORNG), END };
+static const SymEl eSonnenb[] = {
+    B(0,0,100,100,C_YEL), B(10,10,90,90,C_ORNG), E(28,28,72,72,C_UMBER),
+    END };
+static const SymEl eSeerose[] = {
+    E(0,20,46,66,C_LEAF2), E(54,10,100,56,C_LEAF2), E(26,54,72,100,C_LEAF2),
+    E(30,0,60,30,C_LEAF2), B(36,34,64,62,C_ROSE), END };
+static const SymEl eKuebel[] = {
+    E(0,0,100,100,C_ROOF2), E(9,9,91,91,C_SOIL), W(16,16,84,84,C_LEAF2),
+    E(26,26,38,38,C_CRIM), E(62,24,74,36,C_CRIM), E(68,60,80,72,C_CRIM),
+    E(34,68,46,80,C_CRIM), E(44,44,56,56,C_CRIM), END };
+static const SymEl eTomate[] = {
+    W(0,0,100,100,C_LEAF2), E(23,23,41,41,C_CRIM), E(59,21,77,39,C_CRIM),
+    E(65,57,83,75,C_CRIM), E(31,65,49,83,C_CRIM), E(41,41,59,59,C_CRIM),
+    END };
+static const SymEl eGurke[] = {
+    W(0,0,100,100,C_LEAF1), O(20,24,34,66,C_LEAF3), O(62,36,76,80,C_LEAF3),
+    END };
+static const SymEl eKuerbis[] = {
+    B(0,0,100,100,C_LEAF2), E(24,28,62,62,C_ORNG), E(56,56,80,78,C_ORNG),
+    END };
+static const SymEl eKohl[] = {
+    W(0,0,100,100,C_BLUEGR), W(16,16,84,84,C_LEAF1), E(34,34,66,66,C_BLUEGR),
+    END };
+static const SymEl eSalat[] = {
+    W(0,0,100,100,C_LEAF1), W(18,18,82,82,C_LAWN), E(38,38,62,62,C_LEAF1),
+    END };
+static const SymEl eKartoff[] = {
+    W(0,0,100,100,C_LEAF2), E(26,26,38,38,C_WHT), E(62,24,74,36,C_WHT),
+    E(68,60,80,72,C_WHT), E(34,68,46,80,C_WHT), E(44,44,56,56,C_WHT), END };
+static const SymEl eBohne[] = {
+    W(0,0,100,100,C_LEAF2), E(27,27,37,37,C_CRIM), E(63,25,73,35,C_CRIM),
+    E(69,61,79,71,C_CRIM), E(35,69,45,79,C_CRIM), E(42,42,58,58,C_WOOD),
+    END };
+static const SymEl eErdbeer[] = {
+    B(0,0,100,100,C_LEAF2), E(23,23,41,41,C_CRIM), E(59,21,77,39,C_CRIM),
+    E(65,57,83,75,C_CRIM), E(31,65,49,83,C_CRIM), END };
+static const SymEl eRhabarb[] = {
+    B(0,0,100,100,C_LEAF2), X(6,6,94,94,4), E(42,42,58,58,C_CRIM), END };
+static const SymEl eKraut[] = {
+    W(0,0,100,100,C_LEAF2), E(23,23,41,41,C_LEAF1), E(59,21,77,39,C_LEAF1),
+    E(65,57,83,75,C_LEAF1), E(31,65,49,83,C_LEAF1), E(41,41,59,59,C_LEAF1),
+    END };
+static const SymEl eHochbeet[] = {
+    R(0,0,100,100,C_WOOD), R(4,8,96,92,C_SOIL), W(8,14,23,44,C_LEAF2),
+    W(31,14,46,44,C_LEAF2), W(54,14,69,44,C_LEAF2), W(77,14,92,44,C_LEAF2),
+    W(8,56,23,86,C_LEAF2), W(31,56,46,86,C_LEAF2), W(54,56,69,86,C_LEAF2),
+    W(77,56,92,86,C_LEAF2), END };
+static const SymEl eFruehb[] = {
+    R(0,0,100,100,C_WOOD), R(4,6,49,94,C_WATER), R(51,6,96,94,C_WATER),
+    L(4,50,96,50,C_DARK), END };
+static const SymEl eKompost[] = {
+    R(0,0,100,100,C_WOOD), R(10,10,90,90,C_UMBER), L(10,30,90,30,C_BLK),
+    L(10,50,90,50,C_BLK), L(10,70,90,70,C_BLK), END };
+static const SymEl eSchrank[] = {
+    R(0,0,100,100,C_WOOD), L(50,0,50,100,C_BLK), L(0,100,50,0,C_DARK),
+    L(100,100,50,0,C_DARK), END };
+static const SymEl ePavill[] = {
+    R(0,0,100,100,C_SAND), L(0,0,100,100,C_DARK), L(0,100,100,0,C_DARK),
+    R(0,0,5,5,C_DARK), R(95,0,100,5,C_DARK), R(0,95,5,100,C_DARK),
+    R(95,95,100,100,C_DARK), END };
+static const SymEl ePergola[] = {
+    H(0,4,100,8,C_WOOD), H(0,92,100,96,C_WOOD), H(6,0,9,100,C_WOOD),
+    H(20,0,23,100,C_WOOD), H(34,0,37,100,C_WOOD), H(48,0,51,100,C_WOOD),
+    H(62,0,65,100,C_WOOD), H(76,0,79,100,C_WOOD), H(90,0,93,100,C_WOOD),
+    END };
+static const SymEl eRank[] = {
+    R(0,0,100,100,C_WOOD), L(20,0,20,100,C_BLK), L(40,0,40,100,C_BLK),
+    L(60,0,60,100,C_BLK), L(80,0,80,100,C_BLK), END };
+static const SymEl eTreppe[] = {
+    R(0,0,100,100,C_SLAB), L(0,20,100,20,C_BLK), L(0,40,100,40,C_BLK),
+    L(0,60,100,60,C_BLK), L(0,80,100,80,C_BLK), L(50,95,50,6,C_BLK),
+    L(50,6,42,16,C_BLK), L(50,6,58,16,C_BLK), END };
+static const SymEl ePlatte[] = {
+    O(0,0,100,100,C_SLAB), END };
+static const SymEl eStein[] = {
+    W(0,0,100,100,C_STONE), L(24,30,52,22,C_DARK), L(52,22,70,48,C_DARK),
+    L(36,70,64,76,C_DARK), END };
+static const SymEl eTonne[] = {
+    O(0,0,100,100,C_DARK), R(8,18,92,94,C_GRAY), L(50,24,50,88,C_DARK), END };
+static const SymEl eHolz[] = {
+    R(0,0,100,100,C_WOOD), E(3,6,14,46,C_DECK), E(20,6,31,46,C_DECK),
+    E(37,6,48,46,C_DECK), E(54,6,65,46,C_DECK), E(71,6,82,46,C_DECK),
+    E(86,6,97,46,C_DECK), E(3,54,14,94,C_DECK), E(20,54,31,94,C_DECK),
+    E(37,54,48,94,C_DECK), E(54,54,65,94,C_DECK), E(71,54,82,94,C_DECK),
+    E(86,54,97,94,C_DECK), END };
+static const SymEl eAuto[] = {
+    O(4,0,96,100,C_GRAY), O(12,24,88,82,C_WATER), R(18,34,82,72,C_GRAY),
+    R(0,30,6,34,C_DARK), R(94,30,100,34,C_DARK), L(14,5,30,3,C_BLK),
+    L(86,5,70,3,C_BLK), END };
+static const SymEl eRad[] = {
+    E(40,0,60,36,C_NONE), E(40,64,60,100,C_NONE), L(50,18,50,82,C_CRIM),
+    L(0,26,100,26,C_BLK), O(38,60,62,72,C_UMBER), END };
+static const SymEl eTisch4[] = {
+    O(34,0,66,24,C_WOOD), O(34,76,66,100,C_WOOD), O(0,34,24,66,C_WOOD),
+    O(76,34,100,66,C_WOOD), R(18,18,82,82,C_DECK), L(50,18,50,82,C_UMBER),
+    END };
+static const SymEl eTisch6[] = {
+    O(8,0,32,24,C_WOOD), O(38,0,62,24,C_WOOD), O(68,0,92,24,C_WOOD),
+    O(8,76,32,100,C_WOOD), O(38,76,62,100,C_WOOD), O(68,76,92,100,C_WOOD),
+    R(0,20,100,80,C_DECK), L(0,40,100,40,C_UMBER), L(0,60,100,60,C_UMBER),
+    END };
+static const SymEl eRund4[] = {
+    O(36,0,64,24,C_WOOD), O(36,76,64,100,C_WOOD), O(0,36,24,64,C_WOOD),
+    O(76,36,100,64,C_WOOD), E(18,18,82,82,C_DECK), E(46,46,54,54,C_DARK),
+    END };
+static const SymEl eBank[] = {
+    R(0,0,100,100,C_WOOD), R(0,0,100,22,C_UMBER), L(0,46,100,46,C_UMBER),
+    L(0,72,100,72,C_UMBER), END };
+static const SymEl eLiege[] = {
+    O(0,0,100,100,C_WOOD), O(10,3,90,97,C_SOFT), O(18,5,82,20,C_WHT),
+    L(10,34,90,34,C_DARK), END };
+static const SymEl eStrand[] = {
+    O(0,0,100,100,C_WOOD), R(8,30,92,94,C_SOFT), L(36,30,36,94,C_AZUR),
+    L(64,30,64,94,C_AZUR), END };
+static const SymEl eHolly[] = {
+    R(0,0,100,100,C_NONE), O(10,18,90,78,C_SOFT), R(10,12,90,26,C_UMBER),
+    L(0,0,0,100,C_BLK), L(100,0,100,100,C_BLK), END };
+static const SymEl eHaenge[] = {
+    E(10,12,90,88,C_SOFT), L(50,0,20,30,C_UMBER), L(50,0,80,30,C_UMBER),
+    L(50,100,20,70,C_UMBER), L(50,100,80,70,C_UMBER), R(0,0,100,2,C_WOOD),
+    R(0,98,100,100,C_WOOD), END };
+static const SymEl eSchirm[] = {
+    E(0,0,100,100,C_YEL), X(0,0,100,100,8), E(47,47,53,53,C_UMBER), END };
+static const SymEl eGrill[] = {
+    E(0,0,100,100,C_DARK), E(12,12,88,88,C_GRAY), L(18,34,82,34,C_BLK),
+    L(13,50,87,50,C_BLK), L(18,66,82,66,C_BLK), END };
+static const SymEl eFeuer[] = {
+    W(0,0,100,100,C_STONE), E(14,14,86,86,C_SOIL), B(28,28,72,72,C_ORNG),
+    B(38,38,62,62,C_YEL), END };
+static const SymEl eSpinne[] = {
+    L(0,50,50,0,C_DARK), L(50,0,100,50,C_DARK), L(100,50,50,100,C_DARK),
+    L(50,100,0,50,C_DARK), L(20,50,50,20,C_DARK), L(50,20,80,50,C_DARK),
+    L(80,50,50,80,C_DARK), L(50,80,20,50,C_DARK), L(0,50,100,50,C_BLK),
+    L(50,0,50,100,C_BLK), END };
+static const SymEl eSandk[] = {
+    R(0,0,100,100,C_WOOD), R(10,10,90,90,C_SAND), E(24,28,42,46,C_CRIM),
+    E(58,54,78,74,C_AZUR), END };
+static const SymEl eSchaukel[] = {
+    H(0,46,100,54,C_WOOD), L(4,0,4,100,C_UMBER), L(96,0,96,100,C_UMBER),
+    R(22,38,40,62,C_CRIM), R(60,38,78,62,C_AZUR), END };
+static const SymEl eRutsche[] = {
+    R(0,0,100,16,C_WOOD), O(12,16,88,100,C_YEL), L(28,20,28,96,C_DARK),
+    L(72,20,72,96,C_DARK), END };
+static const SymEl eTramp[] = {
+    E(0,0,100,100,C_AZUR), E(10,10,90,90,C_DARK), END };
+static const SymEl eSpielh[] = {
+    R(0,0,100,100,C_ROOF), L(0,50,100,50,C_BLK), R(38,86,62,100,C_WOOD),
+    END };
+static const SymEl eTennis[] = {
+    R(0,0,100,100,C_CONI), L(50,0,50,100,C_WHT), H(0,49,100,51,C_WHT), END };
+static const SymEl eRegen[] = {
+    E(0,0,100,100,C_DARK), E(10,10,90,90,C_WATER), END };
+static const SymEl eZist[] = {
+    E(0,0,100,100,C_WATER), E(34,34,66,66,C_GRAY), L(8,30,34,42,C_AZUR),
+    L(66,58,92,70,C_AZUR), END };
+static const SymEl ePool[] = {
+    R(0,0,100,100,C_SLAB), R(3,6,97,94,C_POND), L(20,30,30,30,C_WHT),
+    L(45,60,60,60,C_WHT), L(70,36,82,36,C_WHT), R(3,38,8,62,C_WHT), END };
+static const SymEl ePoolR[] = {
+    E(0,0,100,100,C_WHT), E(4,4,96,96,C_POND), L(26,40,40,40,C_WHT),
+    L(54,62,72,62,C_WHT), END };
+static const SymEl eBrunnen[] = {
+    E(0,0,100,100,C_STONE), E(20,20,80,80,C_POND), H(0,46,100,54,C_WOOD),
+    END };
+static const SymEl eSpring[] = {
+    E(0,0,100,100,C_STONE), E(9,9,91,91,C_POND), E(30,30,70,70,C_WATER),
+    X(22,22,78,78,8), E(45,45,55,55,C_STONE), END };
+static const SymEl eVogel[] = {
+    E(0,0,100,100,C_STONE), E(14,14,86,86,C_WATER), END };
+static const SymEl eHahn[] = {
+    E(0,0,100,100,C_WHT), H(42,16,58,84,C_AZUR), H(16,42,84,58,C_AZUR), END };
+static const SymEl eRegner[] = {
+    E(0,0,100,100,C_NONE), X(0,0,100,100,16), E(48,48,52,52,C_AZUR), END };
+static const SymEl eLampe[] = {
+    E(0,0,100,100,C_YEL), X(0,0,100,100,8), E(36,36,64,64,C_WHT), END };
+static const SymEl eDose[] = {
+    O(0,0,100,100,C_WHT), E(12,12,88,88,C_GRAY), E(30,43,42,57,C_BLK),
+    E(58,43,70,57,C_BLK), END };
+static const SymEl eSchacht[] = {
+    E(0,0,100,100,C_GRAY), E(10,10,90,90,C_TAR), L(18,36,82,36,C_BLK),
+    L(14,50,86,50,C_BLK), L(18,64,82,64,C_BLK), END };
+static const SymEl ePumpe[] = {
+    R(0,0,100,100,C_GRAY), E(8,12,46,88,C_WHT), L(27,12,27,88,C_DARK),
+    L(8,50,46,50,C_DARK), R(60,16,92,84,C_WHT), END };
+static const SymEl eBiene[] = {
+    R(0,0,100,100,C_YEL), R(10,10,90,90,C_WOOD), L(10,36,90,36,C_UMBER),
+    L(10,64,90,64,C_UMBER), R(34,90,66,100,C_DARK), END };
+static const SymEl eNord[] = {
+    E(5,30,95,97,C_WHT), H(48,20,52,100,C_BLK), L(50,0,32,26,C_BLK),
+    L(50,0,68,26,C_BLK), L(32,26,68,26,C_BLK), L(38,24,50,4,C_BLK),
+    L(44,25,50,2,C_BLK), L(56,25,50,2,C_BLK), L(62,24,50,4,C_BLK),
+    L(5,63,95,63,C_BLK), H(0,0,1,1,C_NONE), H(99,99,100,100,C_NONE), END };
+
+static const SymDef syms[] = {
+    /* 0 Laubbaeume */
+    { 0, 500, 500, 60, eLaubK },
+    { 0, 1000, 1000, 150, eLaubG },
+    { 0, 1000, 1000, 200, eLaubG },
+    { 0, 1200, 1200, 200, eEiche },
+    { 0, 700, 700, 180, eBirke },
+    { 0, 900, 900, 180, eAhorn },
+    { 0, 400, 400, 50, eKugel },
+    { 0, 1000, 1000, 150, eLaubG },
+    { 0, 400, 400, 50, eMagnol },
+    { 0, 400, 400, 50, eZierk },
+    /* 1 Obst */
+    { 1, 400, 400, 45, eApfel },
+    { 1, 400, 400, 60, eBirne },
+    { 1, 500, 500, 70, eKirsche },
+    { 1, 400, 400, 50, ePflaume },
+    { 1, 350, 350, 40, eBirne },
+    { 1, 250, 60, 22, eSpalier },
+    { 1, 130, 130, 13, eJohann },
+    { 1, 120, 120, 12, eStachel },
+    { 1, 50, 50, 18, eHimbeer },
+    { 1, 200, 60, 20, eHimbeer },
+    { 1, 120, 120, 15, eHeidel },
+    { 1, 200, 50, 25, eWein },
+    /* 2 Nadelgehoelze */
+    { 2, 500, 500, 200, eNadel },
+    { 2, 500, 500, 200, eNadel },
+    { 2, 500, 500, 150, eKiefer },
+    { 2, 300, 300, 50, eNadel },
+    { 2, 100, 100, 40, eSaeule },
+    { 2, 100, 100, 40, eSaeule },
+    { 2, 250, 250, 5, eKriech },
+    { 2, 200, 200, 15, eKiefer },
+    { 2, 120, 120, 25, eSaeule },
+    /* 3 Straeucher */
+    { 3, 200, 200, 25, eStrauch },
+    { 3, 300, 300, 40, eStrLila },
+    { 3, 200, 200, 25, eStrGelb },
+    { 3, 140, 140, 14, eStrBlau },
+    { 3, 220, 220, 25, eStrRosa },
+    { 3, 220, 220, 28, eStrLila },
+    { 3, 350, 350, 50, eStrWeiss },
+    { 3, 400, 400, 50, eStrauch },
+    { 3, 350, 350, 50, eStrWeiss },
+    { 3, 200, 200, 25, eStrImm },
+    { 3, 60, 60, 8, eStrImm },
+    { 3, 100, 100, 12, eRose },
+    { 3, 150, 50, 25, eKletter },
+    { 3, 200, 40, 30, eKletterG },
+    /* 4 Blumen und Graeser */
+    { 4, 40, 40, 6, eStaude },
+    { 4, 45, 45, 5, eLavend },
+    { 4, 90, 90, 9, ePfingst },
+    { 4, 45, 45, 8, eSonnenh },
+    { 4, 50, 50, 16, eRitter },
+    { 4, 70, 70, 5, eFunkie },
+    { 4, 80, 80, 8, eFarn },
+    { 4, 90, 90, 15, eGras },
+    { 4, 40, 40, 4, eTulpen },
+    { 4, 50, 50, 20, eSonnenb },
+    { 4, 120, 120, 0, eSeerose },
+    { 4, 60, 60, 6, eKuebel },
+    /* 5 Gemuese und Kraeuter */
+    { 5, 60, 60, 18, eTomate },
+    { 5, 60, 60, 18, eGurke },
+    { 5, 120, 120, 5, eKuerbis },
+    { 5, 50, 50, 5, eKohl },
+    { 5, 30, 30, 3, eSalat },
+    { 5, 35, 35, 6, eKartoff },
+    { 5, 50, 50, 22, eBohne },
+    { 5, 30, 30, 2, eErdbeer },
+    { 5, 120, 120, 8, eRhabarb },
+    { 5, 30, 30, 4, eKraut },
+    /* 6 Bauten und Wege */
+    { 6, 200, 100, 8, eHochbeet },
+    { 6, 150, 100, 4, eFruehb },
+    { 6, 100, 100, 10, eKompost },
+    { 6, 180, 90, 20, eSchrank },
+    { 6, 300, 300, 28, ePavill },
+    { 6, 400, 300, 25, ePergola },
+    { 6, 180, 10, 18, eRank },
+    { 6, 150, 160, 0, eTreppe },
+    { 6, 50, 40, 0, ePlatte },
+    { 6, 100, 80, 5, eStein },
+    { 6, 60, 75, 11, eTonne },
+    { 6, 200, 60, 15, eHolz },
+    { 6, 180, 450, 15, eAuto },
+    { 6, 60, 180, 10, eRad },
+    /* 7 Moebel und Spiel */
+    { 7, 220, 220, 0, eTisch4 },
+    { 7, 240, 200, 0, eTisch6 },
+    { 7, 220, 220, 0, eRund4 },
+    { 7, 150, 60, 0, eBank },
+    { 7, 70, 200, 0, eLiege },
+    { 7, 130, 90, 16, eStrand },
+    { 7, 200, 130, 17, eHolly },
+    { 7, 120, 350, 0, eHaenge },
+    { 7, 300, 300, 24, eSchirm },
+    { 7, 60, 60, 0, eGrill },
+    { 7, 120, 120, 0, eFeuer },
+    { 7, 280, 280, 0, eSpinne },
+    { 7, 150, 150, 0, eSandk },
+    { 7, 300, 180, 22, eSchaukel },
+    { 7, 60, 300, 0, eRutsche },
+    { 7, 300, 300, 0, eTramp },
+    { 7, 180, 180, 20, eSpielh },
+    { 7, 153, 274, 0, eTennis },
+    /* 8 Wasser und Technik */
+    { 8, 60, 60, 10, eRegen },
+    { 8, 220, 220, 0, eZist },
+    { 8, 800, 400, 0, ePool },
+    { 8, 460, 460, 0, ePoolR },
+    { 8, 120, 120, 10, eBrunnen },
+    { 8, 150, 150, 0, eSpring },
+    { 8, 50, 50, 0, eVogel },
+    { 8, 30, 30, 0, eHahn },
+    { 8, 800, 800, 0, eRegner },
+    { 8, 30, 30, 0, eLampe },
+    { 8, 30, 30, 0, eDose },
+    { 8, 80, 80, 0, eSchacht },
+    { 8, 110, 50, 10, ePumpe },
+    { 8, 50, 50, 8, eBiene },
+    { 8, 200, 300, 0, eNord }
+};
+#define NSYM    (sizeof(syms) / sizeof(syms[0]))
+#define CAT_BUILD   6           /* ab hier Bauten, Moebel, Technik */
+
+#undef R
+#undef H
+#undef O
+#undef E
+#undef W
+#undef B
+#undef N
+#undef L
+#undef X
+#undef END
+
+#pragma code_seg("SymCode")
+
+/* erstes Stueck einer Gruppe und Anzahl ihrer Stuecke */
+static word
+CatStart(word cat, word *count)
+{
+    word i, first = 0;
+
+    *count = 0;
+    for (i = 0; i < NSYM; i++) {
+        if (syms[i].cat != cat) continue;
+        if (*count == 0) first = i;
+        (*count)++;
+    }
+    return first;
+}
+
+/***********************************************************************
+ *              Radial
+ ***********************************************************************
+ * ZWECK:       Ecken eines Umrisses berechnen, dessen Radius in Wellen
+ *              schwankt: Laubkrone, Bluete, Nadelbaum.
+ * PARAMETER:   pt         bekommt die Punkte
+ *              x1..y2     umschliessendes Rechteck
+ *              lobes      Anzahl der Wellen, durch 4 teilbar; dann liegt an
+ *                         allen vier Raendern ein Wellenberg
+ *              amp        Tiefe der Wellen (16.16)
+ *              n          Anzahl der Punkte, durch 4 teilbar
+ ***********************************************************************/
+#define MAXRAD      40
+
+static void
+Radial(Point *pt, sword x1, sword y1, sword x2, sword y2, word lobes,
+       WWFixedAsDWord amp, word n)
+{
+    WWFixedAsDWord rx = MakeWWFixed(x2 - x1) / 2, ry = MakeWWFixed(y2 - y1) / 2;
+    WWFixedAsDWord cx = MakeWWFixed(x1) + rx, cy = MakeWWFixed(y1) + ry, r, a;
+    word i;
+
+    for (i = 0; i < n; i++) {
+        a = MakeWWFixed(360) / n * i;
+        r = MakeWWFixed(((dword) 360 * lobes * i / n) % 360);
+        r = MakeWWFixed(1) - GrMulWWFixed(amp, (MakeWWFixed(1) - GrQuickCosine(r)) >> 1);
+        pt[i].P_x = (sword) IntegerOf(cx + GrMulWWFixed(GrMulWWFixed(rx, r), GrQuickCosine(a)) + 0x8000);
+        pt[i].P_y = (sword) IntegerOf(cy + GrMulWWFixed(GrMulWWFixed(ry, r), GrQuickSine(a)) + 0x8000);
+    }
+}
+
+static void
+AreaColor(GStateHandle gs, byte c)
+{
+    GrSetAreaColor(gs, CF_RGB, rgb[c][0], rgb[c][1], rgb[c][2]);
+}
+
+static void
+LineColor(GStateHandle gs, byte c)
+{
+    GrSetLineColor(gs, CF_RGB, rgb[c][0], rgb[c][1], rgb[c][2]);
+}
+
+/* Attribute fuer Zeichnungen in einer Grafikfolge: GrObj stellt vor dem
+ * Zeichnen die Attribute des Objekts ein (ohne Flaeche und Linie) */
+static void
+GsReset(GStateHandle gs)
+{
+    GrSetAreaMaskSys(gs, SDM_100);
+    GrSetLineMaskSys(gs, SDM_100);
+    GrSetLineStyle(gs, LS_SOLID, 0, NULL, 0);
+    GrSetLineWidth(gs, 0);
+}
+
+/***********************************************************************
+ *              DrawSymbol
+ ***********************************************************************
+ * ZWECK:       Stueck zeichnen, in eine Grafikfolge oder in die Vorschau.
+ * PARAMETER:   gs          GState
+ *              id          Nummer in syms[]
+ *              x0, y0      linke obere Ecke
+ *              w, h        Breite und Hoehe
+ *              color       FALSE: alles weiss mit schwarzen Linien
+ ***********************************************************************/
+static void
+DrawSymbol(GStateHandle gs, word id, sword x0, sword y0, sword w, sword h, Boolean color)
+{
+    const SymEl *e;
+    Point pt[MAXRAD];
+    sword x1, y1, x2, y2, r;
+    word  k, n;
+    byte  f, edge = (id < N_PLANT && color) ? C_LEAF3 : C_BLK;
+
+    for (e = syms[id].el; e->t != E_END; e++) {
+        x1 = x0 + (sword) ((sdword) w * e->x1 / 100);
+        x2 = x0 + (sword) ((sdword) w * e->x2 / 100);
+        y1 = y0 + (sword) ((sdword) h * e->y1 / 100);
+        y2 = y0 + (sword) ((sdword) h * e->y2 / 100);
+        f = e->f;
+        if (e->t < E_LINE) {
+            LineColor(gs, edge);
+            if (!color && f != C_NONE && f != C_BLK) f = C_WHT;
+            if (f != C_NONE) AreaColor(gs, f);
+        }
+        switch (e->t) {
+            case E_RECT:
+            case E_BAR:
+                if (f != C_NONE) GrFillRect(gs, x1, y1, x2, y2);
+                if (e->t == E_RECT || !color) GrDrawRect(gs, x1, y1, x2, y2);
+                break;
+            case E_ROUND:
+                r = (x2 - x1 < y2 - y1 ? x2 - x1 : y2 - y1) / 4 + 1;
+                if (f != C_NONE) GrFillRoundRect(gs, x1, y1, x2, y2, r);
+                GrDrawRoundRect(gs, x1, y1, x2, y2, r);
+                break;
+            case E_ELL:
+                if (f != C_NONE) GrFillEllipse(gs, x1, y1, x2, y2);
+                GrDrawEllipse(gs, x1, y1, x2, y2);
+                break;
+            case E_CROWN:
+            case E_FLOWER:
+            case E_STAR:
+                n = (e->t == E_STAR) ? 24 : (e->t == E_CROWN) ? 40 : 32;
+                Radial(pt, x1, y1, x2, y2, (e->t == E_STAR) ? 12 : (e->t == E_CROWN) ? 8 : 4,
+                       (e->t == E_STAR) ? 0x5000 : (e->t == E_CROWN) ? 0x2000 : 0x6800, n);
+                GrFillPolygon(gs, WINDING, pt, n);
+                GrDrawPolygon(gs, pt, n);
+                break;
+            case E_LINE:
+                LineColor(gs, color ? f : C_BLK);
+                GrDrawLine(gs, x1, y1, x2, y2);
+                break;
+            case E_RAYS:
+                LineColor(gs, edge);
+                Radial(pt, x1, y1, x2, y2, 0, 0, f);
+                for (k = 0; k < f; k++)
+                    GrDrawLine(gs, (x1 + x2) / 2, (y1 + y2) / 2, pt[k].P_x, pt[k].P_y);
+                break;
+        }
+    }
+}
+
+/***********************************************************************
+ *              InsertSymbol
+ ***********************************************************************
+ * ZWECK:       Stueck ins Blatt setzen.
+ * PARAMETER:   id      Nummer in syms[]
+ *              c       Mitte auf dem Blatt
+ *              angle   Drehung im Uhrzeigersinn in Grad (16.16)
+ *              w, h    Breite und Tiefe auf dem Blatt in Punkten
+ *              mark    MARK_SYMBOL, MARK_FRAME oder MARK_LEGEND
+ *              mid     Nummer zur Marke
+ ***********************************************************************/
+static void
+InsertSymbol(word id, FPt *c, WWFixedAsDWord angle, WWFixedAsDWord w, WWFixedAsDWord h,
+             word mark, word mid)
+{
+    GStateHandle  gs;
+    VMBlockHandle vm;
+    sword uw = UN(w), uh = UN(h);
+
+    if (uw < 4) uw = 4;
+    if (uh < 4) uh = 4;
+    gs = GrCreateGString(BodyFile(), GST_VMEM, &vm);
+    GsReset(gs);
+    DrawSymbol(gs, id, -(uw / 2), -(uh / 2), uw, uh, (opts & OP_COLOR) != 0);
+    GrEndGString(gs);
+    GrDestroyGString(gs, 0, GSKT_LEAVE_DATA);
+    AddGString(vm, c, MakeWWFixed(1) / UN_PER_PT, angle ? MakeWWFixed(360) - angle : 0, mark, mid);
+}
+
+/***********************************************************************
+ *              Vorschau im Katalog (UI-Thread)
+ ***********************************************************************/
+
+/* Inhalt so gross wie die Ansicht */
+@method GPrevClass, MSG_VIS_RECALC_SIZE
+{
+    return MAKE_SIZE_DWORD(PREV_W, PREV_H);
+}
+
+/* anderes Stueck oder andere Groesse zeigen */
+@method GPrevClass, MSG_GV_SHOW
+{
+    pself->GVI_sym = sym;
+    pself->GVI_w = w;
+    pself->GVI_h = h;
+    @send self::MSG_VIS_INVALIDATE();
+}
+
+@method GPrevClass, MSG_VIS_DRAW
+{
+    word  aw = PREV_W - 16, ah = PREV_H - 16;
+    dword w = pself->GVI_w, h = pself->GVI_h;
+    sword dw, dh;
+
+    if (!w || !h) { w = syms[0].w; h = syms[0].h; }
+    /* so gross wie moeglich, Seitenverhaeltnis bleibt */
+    if (w * ah > h * aw) { dw = aw; dh = (sword) (h * aw / w); }
+    else                 { dh = ah; dw = (sword) (w * ah / h); }
+    if (dw < 4) dw = 4;
+    if (dh < 4) dh = 4;
+    GrSetLineWidth(gstate, 0);
+    DrawSymbol(gstate, pself->GVI_sym, (PREV_W - dw) / 2, (PREV_H - dh) / 2, dw, dh, TRUE);
+}
+
+#pragma code_seg()

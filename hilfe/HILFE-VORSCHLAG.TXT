@@ -1,0 +1,85 @@
+GARTENPLAN HILFE - VORSCHLAG
+============================
+
+In GeoWrite schreiben und zur FreeGEOS-Hilfe "Gartenplan Hilfe"
+umwandeln (USERDATA\HELP). Kontext der ersten Seite: TOC. Verweise
+"(Seite ...)" werden Hyperlinks.
+
+--------------------------------------------------------------------
+Seite TOC: Gartenplan
+--------------------------------------------------------------------
+Mit Gartenplan zeichnen Sie Gärten und Außenanlagen in echten Metern.
+
+  - Grundstück, Zäune, Tore, Gebäude (Seite GRENZEN)
+  - Flächen und Wege (Seite FLAECHEN)
+  - Pflanzen und Ausstattung (Seite KATALOG)
+  - Beschriften, Maße, Höhen (Seite TEXTE)
+  - Sonne und Schatten (Seite SONNE)
+  - Liste und Grenzabstände (Seite LISTEN)
+  - Plankopf, Maßstab, Drucken (Seite AUSGABE)
+  - Werkzeugleisten (Seite LEISTEN)
+
+--------------------------------------------------------------------
+Seite GRENZEN: Grundstück, Zäune, Tore, Gebäude
+--------------------------------------------------------------------
+Mit Linie ziehen Sie Grenzen, Zäune, Mauern und Hecken; die Art wählen Sie
+in der Leiste. Enden rasten an vorhandenen Ecken ein. Ein Tor setzen Sie,
+indem Sie auf eine Linie drücken und dorthin ziehen, wohin es aufgehen
+soll. Gebäude ziehen Sie von Ecke zu Ecke auf und drehen sie bei Bedarf mit
+dem GeoDraw-Werkzeug Drehen. Genaue Maße: "Nach Maß" und "Linie nach Maß".
+Eine Böschung ziehen Sie an der oberen Kante; sie fällt nach rechts ab.
+
+--------------------------------------------------------------------
+Seite FLAECHEN: Flächen und Wege
+--------------------------------------------------------------------
+Rechteck und Oval ziehen Sie auf, Freihand mit gedrückter Taste. Beim
+Vieleck klicken Sie Ecke für Ecke; ein Klick auf die erste Ecke oder die
+Eingabetaste schließt es, Esc verwirft es. Füllen legt die von Linien
+umschlossene Fläche an, etwa das ganze Grundstück als Rasen. Wege ziehen
+Sie gerade oder geschwungen; das nächste Stück schließt am Ende an.
+
+--------------------------------------------------------------------
+Seite KATALOG: Pflanzen und Ausstattung
+--------------------------------------------------------------------
+Wählen Sie im Katalog Gruppe und Stück, passen Sie die Größe an und klicken
+Sie in den Plan. Mit Reihe ziehen Sie mehrere auf einmal; den Abstand
+wählen Sie in der Leiste. Mit der Vorgabe "An Haus und Mauer rücken" drehen
+sich Bauten und Möbel mit dem Rücken an die Wand.
+
+--------------------------------------------------------------------
+Seite TEXTE: Beschriften, Maße, Höhen
+--------------------------------------------------------------------
+Beschriften schreibt den Namen an das angeklickte Stück, bei Flächen und
+Gebäuden mit Quadratmetern. Maß ziehen Sie zwischen zwei Punkten. Die Höhe
+eines Höhenpunkts stellen Sie unter "Höhe und Böschung" ein.
+
+--------------------------------------------------------------------
+Seite SONNE: Sonne und Schatten
+--------------------------------------------------------------------
+Wählen Sie Monat und Uhrzeit und geben Sie an, wo auf dem Blatt Norden
+liegt. "Schatten zeichnen" ersetzt die alten Schatten. Gerechnet wird mit
+ebenem Gelände und üblichen Höhen.
+
+--------------------------------------------------------------------
+Seite LISTEN: Liste und Grenzabstände
+--------------------------------------------------------------------
+Die Liste nennt Flächen, Längen und Stückzahlen und Richtwerte für den
+Bedarf. "Abstände prüfen" vergleicht Gehölze und Hecken mit der Linie
+Grundstücksgrenze. Welche Abstände gelten, regelt Ihr Bundesland; die Werte
+können Sie im Fenster ändern.
+
+--------------------------------------------------------------------
+Seite AUSGABE: Plankopf, Maßstab, Drucken
+--------------------------------------------------------------------
+"Plan einrichten" legt Blatt, Titel, Planangaben, Legende, Nordpfeil und
+Maßstabsleiste an. Beim Wechsel des Maßstabs fragt das Programm, ob es
+umrechnen soll. Für A3 wählen Sie im Druckdialog unter Optionen das
+passende Papier.
+
+--------------------------------------------------------------------
+Seite LEISTEN: Werkzeugleisten
+--------------------------------------------------------------------
+Die eigenen Werkzeuge bilden neun Gruppen. Mit Optionen/Werkzeugleisten
+einrichten legen Sie jede in eine andere Leiste oder in den schwebenden
+Werkzeugkasten. Sichern Sie die Anordnung mit Optionen/Einstellungen
+sichern. Alle übrigen Werkzeuge arbeiten wie in GeoDraw.

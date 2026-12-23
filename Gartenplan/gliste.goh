@@ -1,0 +1,237 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  DATEI:     gliste.goh  -  Pflanzen- und Materialliste, Grenzabstaende
+ *
+ *  Beide Berichte sind Texte im Fenster "Bericht" und lassen sich dort
+ *  markieren und kopieren.
+ *
+ *  SPDX-License-Identifier: Apache-2.0
+ *  2026 (c) Johannes Moeller, Syhra
+ *
+ ***********************************************************************/
+
+#pragma code_seg("ListCode")
+
+/* Zeile anfangen: neue Zeile und Einzug */
+static char *
+Row(char *p)
+{
+    return PutS(p, "\r   ");
+}
+
+/* Ueberschrift n aus StrList mit Leerzeile davor */
+static char *
+Head(char *p, word n)
+{
+    return PutField(PutS(p, "\r\r"), @StrList, n);
+}
+
+/***********************************************************************
+ *              Need
+ ***********************************************************************
+ * ZWECK:       Richtwert fuer den Bedarf zu einer Flaeche anhaengen, z.B.
+ *              ", Saatgut etwa 3,6 kg".
+ * PARAMETER:   d     Zeile aus areaTab
+ *              cm2   Flaeche
+ ***********************************************************************/
+static char *
+Need(char *p, const AreaDef *d, dword cm2)
+{
+    dword qm10 = (cm2 + 500) / 1000, v;         /* 1/10 qm */
+
+    switch (d->need) {
+        case ND_SEED:                           /* g/qm -> 1/10 kg, aufgerundet */
+            v = (qm10 * d->amount + 999) / 1000;
+            p = PutField(p, @StrList, 8);
+            p = PutN(p, v / 10, 1);
+            p = PutS(p, ",");
+            p = PutN(p, v % 10, 1);
+            return PutS(p, " kg");
+        case ND_PLANTS:
+            p = PutField(p, @StrList, 9);
+            p = PutN(p, (qm10 * d->amount + 9) / 10, 1);
+            return PutField(p, @StrList, 10);
+        case ND_VOLUME:                         /* cm hoch -> 1/10 cbm */
+            v = (qm10 * d->amount + 99) / 100;
+            p = PutField(p, @StrList, 9);
+            p = PutN(p, v / 10, 1);
+            p = PutS(p, ",");
+            p = PutN(p, v % 10, 1);
+            p = PutField(p, @StrList, 11);
+            p = PutN(p, d->amount, 1);
+            return PutField(p, @StrList, 12);
+    }
+    return p;
+}
+
+/***********************************************************************
+ *              BuildList
+ ***********************************************************************
+ * ZWECK:       Pflanzen- und Materialliste schreiben.
+ * PARAMETER:   out   Puffer mit REPORT_MAX Bytes
+ * HINWEIS:     Die Zahlen kommen aus ScanPlan() (gframe.goh).
+ ***********************************************************************/
+static void
+BuildList(char *out)
+{
+    char *p, *end = out + REPORT_MAX - 200;
+    dword sum = 0;
+    word i, n;
+
+    ScanPlan();
+    p = PutField(out, @StrList, 0);
+    p = PutN(p, gScale, 1);
+
+    p = Head(p, 1);                             /* Flaechen */
+    for (i = 0; i < NAREAS; i++) {
+        if (!areaN[i]) continue;
+        p = PutField(Row(p), @StrAreas, i);
+        p = PutM2(PutS(p, ": "), areaSum[i]);
+        p = PutS(p, " qm");
+        p = Need(p, &areaTab[i], areaSum[i]);
+        sum += areaSum[i];
+    }
+    if (sum) {
+        p = PutField(Row(p), @StrList, 2);
+        p = PutS(PutM2(p, sum), " qm");
+    } else p = PutField(Row(p), @StrList, 3);
+
+    for (i = 0, n = 0; i < NHOUSES; i++) {      /* Gebaeude */
+        if (!houseN[i]) continue;
+        if (!n++) p = Head(p, 4);
+        p = PutN(Row(p), houseN[i], 1);
+        p = PutField(PutS(p, " x "), @StrHouses, i);
+        p = PutS(PutM2(PutS(p, ": "), houseSum[i]), " qm");
+    }
+    for (i = 0, n = 0; i < NLINES; i++) {       /* Grenzen und Zaeune */
+        if (!lineSum[i]) continue;
+        if (!n++) p = Head(p, 5);
+        p = PutField(Row(p), @StrLines, i);
+        p = PutLen(PutS(p, ": "), lineSum[i]);
+    }
+    for (i = 0; i < 4; i++) {
+        if (!gateN[i]) continue;
+        if (!n++) p = Head(p, 5);
+        p = PutN(Row(p), gateN[i], 1);
+        p = PutField(PutS(p, " x "), @StrGates, i);
+    }
+    for (i = 0, n = 0; i < NPIPES; i++) {       /* Leitungen */
+        if (!pipeSum[i]) continue;
+        if (!n++) p = Head(p, 6);
+        p = PutField(Row(p), @StrPipes, i);
+        p = PutLen(PutS(p, ": "), pipeSum[i]);
+    }
+    for (i = 0, n = 0; i < N_PLANT && p < end; i++) {   /* Pflanzen */
+        if (!used[i]) continue;
+        if (!n++) p = Head(p, 7);
+        p = PutN(Row(p), used[i], 1);
+        p = PutField(PutS(p, " x "), @StrSyms, i);
+        p = PutField(PutS(p, " ("), @StrInfo, i);
+        p = PutS(p, ")");
+    }
+    for (n = 0; i < NSYM && p < end; i++) {     /* Ausstattung */
+        if (!used[i]) continue;
+        if (!n++) p = Head(p, 13);
+        p = PutN(Row(p), used[i], 1);
+        p = PutField(PutS(p, " x "), @StrSyms, i);
+    }
+    p = Head(p, 14);                            /* Hinweis */
+}
+
+/***********************************************************************
+ *              Grenzabstaende
+ ***********************************************************************/
+
+/* kleinster Abstand des Punkts von einer Grundstuecksgrenze */
+static WWFixedAsDWord _near
+BorderDist(FPt *p)
+{
+    WWFixedAsDWord best = 0x7fffffff, d;
+    word i;
+    FPt  r;
+    Wall *w;
+    sdword t;
+
+    for (i = 0; i < nWalls; i++) {
+        w = &walls[i];
+        if (w->kind != LK_BORDER) continue;
+        r.x = p->x - w->a.x;
+        r.y = p->y - w->a.y;
+        t = Dot(&r, &w->u);
+        if (t < 0) d = Hypot(r.x, r.y);
+        else if (t > (sdword) w->len) d = Hypot(p->x - w->b.x, p->y - w->b.y);
+        else d = AbsW(GrMulWWFixed(r.y, w->u.x) - GrMulWWFixed(r.x, w->u.y));
+        if (d < best) best = d;
+    }
+    return best;
+}
+
+/***********************************************************************
+ *              CheckBorders
+ ***********************************************************************
+ * ZWECK:       Alle Gehoelze und Hecken melden, die naeher an der Grenze
+ *              stehen als vorgesehen. Gemessen wird ab der Mitte, bei
+ *              Hecken ab ihrem Rand.
+ * PARAMETER:   out        Puffer mit REPORT_MAX Bytes
+ *              low, high  Abstand in cm fuer Gehoelze bis 2 m Hoehe und
+ *                         darueber
+ ***********************************************************************/
+static void
+CheckBorders(char *out, word low, word high)
+{
+    char *p, *end = out + REPORT_MAX - 300;
+    word id, m, dm, n = 0, bad = 0, borders = 0, i;
+    optr o;
+    FPt  q[4], c;
+    WWFixedAsDWord width;
+    sdword mm, want, mm2;
+
+    CollectWalls();
+    p = PutField(out, @StrCheck, 0);
+    p = PutLen(p, (sdword) low * 10);
+    p = PutField(p, @StrCheck, 1);
+    p = PutLen(p, (sdword) high * 10);
+    p = PutS(p, "\r");
+    for (i = 0; i < nWalls; i++) if (walls[i].kind == LK_BORDER) borders++;
+    if (!borders) {
+        PutField(PutS(p, "\r"), @StrCheck, 2);
+        return;
+    }
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) {
+        m = MarkOf(o, &id);
+        if (m == MARK_SYMBOL && id < N_WOODY) {
+            dm = syms[id].dm;
+            GetCenter(o, &c);
+            mm = MmFromPt(BorderDist(&c));
+        } else if (m == MARK_LINE && id == LK_HEDGE) {
+            dm = lineTab[id].dm;
+            ObjCorners(o, q);
+            GetMark(o, &id, &width);
+            mm = MmFromPt(BorderDist(&q[0]));
+            mm2 = MmFromPt(BorderDist(&q[2]));
+            if (mm2 < mm) mm = mm2;
+            mm -= MmFromPt(width / 2);
+            if (mm < 0) mm = 0;
+            m = MARK_LINE;
+        } else continue;
+        n++;
+        want = (sdword) (dm > 20 ? high : low) * 10;
+        if (mm + 5 >= want) continue;
+        bad++;
+        if (p >= end) continue;
+        p = Row(p);
+        p = (m == MARK_LINE) ? PutField(p, @StrLines, LK_HEDGE) : PutField(p, @StrSyms, id);
+        p = PutLen(PutS(p, ": "), mm);
+        p = PutField(p, @StrCheck, 3);
+        p = PutLen(p, want);
+    }
+    p = PutS(p, bad ? "\r\r" : "\r");
+    p = PutN(p, n, 1);
+    p = PutField(p, @StrCheck, 4);
+    p = PutN(p, bad, 1);
+    p = PutField(p, @StrCheck, 5);
+    PutField(PutS(p, "\r\r"), @StrCheck, 6);
+}
+
+#pragma code_seg()

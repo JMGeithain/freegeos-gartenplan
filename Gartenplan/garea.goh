@@ -1,0 +1,980 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  DATEI:     garea.goh  -  Flaechen mit Muster, Wege, Fuellen zwischen
+ *                           Grenzen, Gebaeude; ganzen Plan umrechnen,
+ *                           drehen, verschieben
+ *
+ *  Eine Flaeche ist immer ein Vieleck in poly[]/nPoly, auch ein Oval
+ *  (36 Ecken) oder ein Weg. AddArea() zeichnet es samt Muster in eine
+ *  Grafikfolge und setzt sie als ein Objekt ins Blatt.
+ *
+ *  SPDX-License-Identifier: Apache-2.0
+ *  2026 (c) Johannes Moeller, Syhra
+ *
+ ***********************************************************************/
+
+#pragma code_seg("AreaCode")
+
+/* ---- Muster ---- */
+#define TX_NONE     0
+#define TX_TUFT     1           /* Grasbueschel */
+#define TX_FLOWER   2           /* kleine bunte Punkte */
+#define TX_BLOOM    3           /* grosse Blueten */
+#define TX_ROWS     4           /* Beetreihen */
+#define TX_BUSH     5           /* runde Buesche */
+#define TX_CROSS    6           /* kleine Kreuze */
+#define TX_CHIP     7           /* kurze Striche */
+#define TX_DOT      8           /* feine Punkte */
+#define TX_BRICK    9           /* versetztes Pflaster */
+#define TX_GRID     10          /* Plattenraster */
+#define TX_PLANK    11          /* Dielen */
+#define TX_WAVE     12          /* Wellen */
+
+/* Bedarf in der Materialliste, siehe gliste.goh */
+#define ND_NONE     0
+#define ND_SEED     1           /* Gramm Saatgut je qm */
+#define ND_PLANTS   2           /* Stueck je qm */
+#define ND_VOLUME   3           /* cm Schichtdicke */
+
+typedef struct {
+    byte color;                 /* Grundfarbe C_... */
+    byte edge;                  /* Farbe des Rands */
+    byte tex;                   /* Muster TX_... */
+    byte ink;                   /* Farbe des Musters */
+    byte min;                   /* kleinster Abstand im Muster in Punkten */
+    word mm;                    /* wirklicher Abstand, 0 = nur min */
+    byte need;                  /* Bedarf ND_... */
+    byte amount;                /* Menge dazu */
+} AreaDef;
+
+/* NEUE FLAECHENART: Zeile hier, Name in StrAreas (gplan.goh), Knopf in
+ * GPAreaList (gbar.goh), jeweils am Ende; hoechstens 16. */
+static const AreaDef areaTab[NAREAS] = {
+    { C_LAWN,   C_LEAF3, TX_TUFT,   C_LEAF2,  17, 0,   ND_SEED,   30 },
+    { C_MEADOW, C_LEAF3, TX_FLOWER, C_LEAF2,  10, 0,   ND_SEED,   5 },
+    { C_BED,    C_UMBER, TX_BLOOM,  C_LEAF3,  11, 0,   ND_PLANTS, 6 },
+    { C_VEG,    C_UMBER, TX_ROWS,   C_LEAF2,  7,  300, ND_NONE,   0 },
+    { C_SHRUB,  C_LEAF3, TX_BUSH,   C_LEAF3,  17, 0,   ND_PLANTS, 1 },
+    { C_COVER,  C_LEAF3, TX_CROSS,  C_LEAF3,  8,  0,   ND_PLANTS, 9 },
+    { C_MULCH,  C_UMBER, TX_CHIP,   C_UMBER,  7,  0,   ND_VOLUME, 7 },
+    { C_GRAVEL, C_DARK,  TX_DOT,    C_DARK,   6,  0,   ND_VOLUME, 5 },
+    { C_PAVE,   C_DARK,  TX_BRICK,  C_STONE,  5,  200, ND_NONE,   0 },
+    { C_SLAB,   C_DARK,  TX_GRID,   C_STONE,  8,  500, ND_NONE,   0 },
+    { C_DECK,   C_UMBER, TX_PLANK,  C_UMBER,  4,  145, ND_NONE,   0 },
+    { C_SAND,   C_UMBER, TX_DOT,    C_UMBER,  9,  0,   ND_VOLUME, 30 },
+    { C_POND,   C_AZUR,  TX_WAVE,   C_AZUR,   16, 0,   ND_NONE,   0 },
+    { C_SOIL,   C_UMBER, TX_CHIP,   C_DARK,   14, 0,   ND_NONE,   0 },
+    { C_TAR,    C_DARK,  TX_NONE,   C_DARK,   8,  0,   ND_NONE,   0 }
+};
+
+#define MAXMARKS    420         /* hoechstens so viele Einzelheiten */
+
+static Point pts[MAXPOLY];      /* Vieleck in Einheiten, Mitte = 0 */
+
+/***********************************************************************
+ *              InsidePts
+ ***********************************************************************
+ * ZWECK:       Liegt der Punkt im Vieleck pts[]? Gezaehlt wird, wie viele
+ *              Kanten ein Strahl nach rechts schneidet.
+ ***********************************************************************/
+static Boolean _near
+InsidePts(sword x, sword y)
+{
+    word i, j = nPoly - 1;
+    Boolean in = FALSE;
+    sword yi, yj;
+
+    for (i = 0; i < nPoly; j = i++) {
+        yi = pts[i].P_y;
+        yj = pts[j].P_y;
+        if ((yi > y) == (yj > y)) continue;
+        if (x < (sdword) pts[i].P_x + ((sdword) pts[j].P_x - pts[i].P_x) *
+                                      ((sdword) y - yi) / ((sdword) yj - yi))
+            in = !in;
+    }
+    return in;
+}
+
+/* Zufallszahl 0..n-1; beginnt fuer jede Flaeche gleich, damit gleiche
+ * Flaechen gleich aussehen */
+static word seed;
+
+static word _near
+Rand(word n)
+{
+    seed = seed * 25173 + 13849;
+    return (seed >> 4) % n;
+}
+
+/***********************************************************************
+ *              HatchLines
+ ***********************************************************************
+ * ZWECK:       Vieleck mit waagrechten oder senkrechten Linien fuellen.
+ * PARAMETER:   vert      TRUE: senkrecht
+ *              lo, hi    Bereich quer zu den Linien
+ *              step      Abstand
+ * VORGEHEN:    Fuer jede Linie die Schnittpunkte mit allen Kanten
+ *              berechnen, sortieren und paarweise verbinden.
+ ***********************************************************************/
+#define MAXCUTS     16
+
+static void _near
+HatchLines(GStateHandle gs, Boolean vert, sword lo, sword hi, sword step)
+{
+    sword cut[MAXCUTS], v, a1, a2, b1, b2, c;
+    word i, j, k, n;
+
+    for (v = lo + step; v < hi; v += step) {
+        n = 0;
+        for (i = 0, j = nPoly - 1; i < nPoly; j = i++) {
+            if (vert) {
+                a1 = pts[i].P_x; b1 = pts[i].P_y;
+                a2 = pts[j].P_x; b2 = pts[j].P_y;
+            } else {
+                a1 = pts[i].P_y; b1 = pts[i].P_x;
+                a2 = pts[j].P_y; b2 = pts[j].P_x;
+            }
+            if ((a1 > v) == (a2 > v) || n >= MAXCUTS) continue;
+            c = (sword) (b1 + ((sdword) b2 - b1) * ((sdword) v - a1) / ((sdword) a2 - a1));
+            for (k = n++; k > 0 && cut[k - 1] > c; k--) cut[k] = cut[k - 1];
+            cut[k] = c;
+        }
+        for (i = 0; i + 1 < n; i += 2) {
+            if (vert) GrDrawLine(gs, v, cut[i], v, cut[i + 1]);
+            else      GrDrawLine(gs, cut[i], v, cut[i + 1], v);
+        }
+        if (v > 32000 - step) break;
+    }
+}
+
+/***********************************************************************
+ *              DrawTexture
+ ***********************************************************************
+ * ZWECK:       Muster in das Vieleck pts[] zeichnen.
+ * PARAMETER:   d     Zeile aus areaTab
+ *              hw, hh  halbe Breite und Hoehe des umschliessenden Rechtecks
+ * VORGEHEN:    Linienmuster schneiden genau am Rand ab. Einzelheiten
+ *              (Bueschel, Bluete ...) sitzen auf einem leicht
+ *              verschobenen Raster und werden nur gezeichnet, wenn sie
+ *              ganz im Vieleck liegen; bei grossen Flaechen wird das
+ *              Raster groeber.
+ ***********************************************************************/
+static void _near
+DrawTexture(GStateHandle gs, const AreaDef *d, sword hw, sword hh)
+{
+    static const byte bloom[4] = { C_ROSE, C_YEL, C_LILA, C_WHT };
+    sword step = UN(PtFromMm(d->mm)), min = d->min * UN_PER_PT, x, y, m, r, half;
+    word  row, k;
+
+    if (d->tex == TX_NONE) return;
+    if (step < min) step = min;
+    LineColor(gs, d->ink);
+    switch (d->tex) {
+        case TX_GRID:
+            HatchLines(gs, TRUE, -hw, hw, step);
+            /* weiter mit den waagrechten Linien */
+        case TX_PLANK:
+            HatchLines(gs, FALSE, -hh, hh, step);
+            return;
+        case TX_ROWS:
+            /* Reihen wie im Gemuesebeet, laengs der laengeren Seite */
+            if (hw >= hh) HatchLines(gs, FALSE, -hh, hh, step);
+            else          HatchLines(gs, TRUE, -hw, hw, step);
+            return;
+        case TX_BRICK:
+            while ((dword) (hw / step) * (hh / step) * 2 > MAXMARKS * 2) step += step / 2;
+            HatchLines(gs, FALSE, -hh, hh, step);
+            for (y = -hh, row = 0; y < hh - step; y += step, row++)
+                for (x = -hw + ((row & 1) ? step : 2 * step); x < hw; x += 2 * step)
+                    if (InsidePts(x, y + 8) && InsidePts(x, y + step - 8))
+                        GrDrawLine(gs, x, y, x, y + step);
+            return;
+    }
+    while ((dword) (2 * (dword) hw / step + 1) * (2 * (dword) hh / step + 1) > MAXMARKS)
+        step += step / 4;
+    m = min / 5 + 6;                            /* halbe Groesse der Zeichen */
+    half = step / 2;
+    for (y = -hh + half, row = 0; y < hh; y += step, row++) {
+        for (x = -hw + half; x < hw; x += step) {
+            sword px = x + (sword) Rand(half + 1) - half / 2;
+            sword py = y + (sword) Rand(half + 1) - half / 2;
+
+            if (!InsidePts(px - m, py - m) || !InsidePts(px + m, py - m) ||
+                !InsidePts(px - m, py + m) || !InsidePts(px + m, py + m)) continue;
+            switch (d->tex) {
+                case TX_TUFT:
+                    GrDrawLine(gs, px, py + m, px - m, py - m / 2);
+                    GrDrawLine(gs, px, py + m, px, py - m);
+                    GrDrawLine(gs, px, py + m, px + m, py - m / 2);
+                    break;
+                case TX_FLOWER:
+                    k = Rand(6);
+                    if (k < 4) {
+                        r = 14;
+                        AreaColor(gs, bloom[k]);
+                        GrFillEllipse(gs, px - r, py - r, px + r, py + r);
+                    } else GrDrawLine(gs, px, py + m, px, py - m);
+                    break;
+                case TX_BLOOM:
+                    r = m;
+                    AreaColor(gs, C_LEAF2);
+                    GrFillEllipse(gs, px - r - 10, py - r - 10, px + r + 10, py + r + 10);
+                    AreaColor(gs, bloom[Rand(4)]);
+                    GrFillEllipse(gs, px - r / 2 - 6, py - r / 2 - 6, px + r / 2 + 6, py + r / 2 + 6);
+                    break;
+                case TX_BUSH:
+                    r = m + (sword) Rand(m);
+                    AreaColor(gs, C_LEAF2);
+                    GrFillEllipse(gs, px - r, py - r, px + r, py + r);
+                    GrDrawEllipse(gs, px - r, py - r, px + r, py + r);
+                    break;
+                case TX_CROSS:
+                    GrDrawLine(gs, px - m / 2, py - m / 2, px + m / 2, py + m / 2);
+                    GrDrawLine(gs, px - m / 2, py + m / 2, px + m / 2, py - m / 2);
+                    break;
+                case TX_CHIP:
+                    r = (sword) Rand(2 * m) - m;
+                    GrDrawLine(gs, px - m, py - r, px + m, py + r);
+                    break;
+                case TX_DOT:
+                    AreaColor(gs, d->ink);
+                    GrFillRect(gs, px - 5, py - 5, px + 5, py + 5);
+                    break;
+                case TX_WAVE:
+                    GrDrawLine(gs, px - 2 * m, py, px - m, py - m / 2);
+                    GrDrawLine(gs, px - m, py - m / 2, px + m, py + m / 2);
+                    GrDrawLine(gs, px + m, py + m / 2, px + 2 * m, py);
+                    break;
+            }
+        }
+    }
+}
+
+/***********************************************************************
+ *              AddArea
+ ***********************************************************************
+ * ZWECK:       Das Vieleck poly[] als Flaeche ins Blatt setzen.
+ * PARAMETER:   kind    Art AK_...
+ *              mark    MARK_AREA oder MARK_LEGEND
+ *              size    Flaeche in 1/64 Quadratpunkt, wenn sie nicht aus
+ *                      dem Umriss folgt (Weg ohne runde Enden), sonst 0
+ * RUECKGABE:   FALSE, wenn das Vieleck zu klein ist
+ * VORGEHEN:    Fuellgrad = Flaeche / umschliessendes Rechteck; er wird in
+ *              der Marke gemerkt (siehe garten.goc). Gerechnet wird in 1/8
+ *              Punkt, damit 32 Bit fuer grosse Blaetter reichen.
+ ***********************************************************************/
+static Boolean
+AddArea(word kind, word mark, dword size)
+{
+    const AreaDef *d = &areaTab[kind];
+    GStateHandle  gs;
+    VMBlockHandle vm;
+    WWFixedAsDWord x0 = poly[0].x, y0 = poly[0].y, x1 = x0, y1 = y0;
+    FPt    c;
+    sdword sum = 0;
+    dword  box, fill;
+    sword  hw, hh;
+    word   i, j;
+
+    if (nPoly < 3) return FALSE;
+    for (i = 1; i < nPoly; i++) {
+        if ((sdword) poly[i].x < (sdword) x0) x0 = poly[i].x;
+        if ((sdword) poly[i].x > (sdword) x1) x1 = poly[i].x;
+        if ((sdword) poly[i].y < (sdword) y0) y0 = poly[i].y;
+        if ((sdword) poly[i].y > (sdword) y1) y1 = poly[i].y;
+    }
+    c.x = x0 + (sdword) (x1 - x0) / 2;
+    c.y = y0 + (sdword) (y1 - y0) / 2;
+    hw = UN(x1 - c.x);
+    hh = UN(y1 - c.y);
+    if (hw < 16 || hh < 16) return FALSE;       /* unter 2 Punkt */
+    for (i = 0; i < nPoly; i++) {
+        pts[i].P_x = UN(poly[i].x - c.x);
+        pts[i].P_y = UN(poly[i].y - c.y);
+    }
+    for (i = 0, j = nPoly - 1; i < nPoly; j = i++)
+        sum += (sdword) (pts[j].P_x / 2) * (pts[i].P_y / 2) -
+               (sdword) (pts[i].P_x / 2) * (pts[j].P_y / 2);
+    fill = ((sum < 0) ? -sum : sum) / 2;
+    if (fill < 256) return FALSE;               /* unter 4 Quadratpunkt: Strich */
+    if (size) fill = size;
+    box = (dword) hw * hh;                      /* (2 hw / 2) * (2 hh / 2) */
+    while (box > 500000L) { box >>= 1; fill >>= 1; }
+    fill = (fill * AREA_FULL + box / 2) / box;
+    if (fill > AREA_FULL) fill = AREA_FULL;
+
+    gs = GrCreateGString(BodyFile(), GST_VMEM, &vm);
+    GsReset(gs);
+    AreaColor(gs, (opts & OP_COLOR) ? d->color : C_WHT);
+    GrFillPolygon(gs, WINDING, pts, nPoly);
+    seed = 4711;
+    if (opts & OP_TEXTURE) DrawTexture(gs, d, hw, hh);
+    LineColor(gs, d->edge);
+    GrDrawPolygon(gs, pts, nPoly);
+    GrEndGString(gs);
+    GrDestroyGString(gs, 0, GSKT_LEAVE_DATA);
+    AddGString(vm, &c, MakeWWFixed(1) / UN_PER_PT, 0, mark, (kind << 12) | (word) fill);
+    return TRUE;
+}
+
+/***********************************************************************
+ *              BoxCm2 / AreaCm2
+ ***********************************************************************
+ * ZWECK:       Wirkliche Groesse eines Gebaeudes bzw. einer Flaeche in
+ *              Quadratzentimetern, auch nach Drehen und Vergroessern.
+ ***********************************************************************/
+static dword
+BoxCm2(optr o)
+{
+    FPt q[4];
+    WWFixedAsDWord w, h;
+
+    ObjCorners(o, q);
+    CornerSize(q, &w, &h);
+    return (dword) ((MmFromPt(w) + 5) / 10) * ((MmFromPt(h) + 5) / 10);
+}
+
+static dword
+AreaCm2(optr o, word id)
+{
+    dword b = BoxCm2(o), f = id & AREA_FULL;
+
+    return b / AREA_FULL * f + b % AREA_FULL * f / AREA_FULL;
+}
+
+#pragma code_seg("PolyCode")
+
+/***********************************************************************
+ *              Umrisse fuer die Flaechenwerkzeuge
+ ***********************************************************************
+ * Alle schreiben nach poly[] und nPoly.
+ ***********************************************************************/
+
+/* Rechteck: Mitte c, Richtung u, Groesse w x h */
+static void
+RectPoly(FPt *c, FPt *u, WWFixedAsDWord w, WWFixedAsDWord h)
+{
+    FPt v, m;
+
+    v.x = -(sdword) u->y;
+    v.y = u->x;
+    Along(&m, c, &v, -(sdword) h / 2);
+    Along(&poly[0], &m, u, -(sdword) w / 2);
+    Along(&poly[1], &m, u, (sdword) w / 2);
+    Along(&poly[2], &poly[1], &v, h);
+    Along(&poly[3], &poly[0], &v, h);
+    nPoly = 4;
+}
+
+/* Oval mit denselben Angaben; n Ecken */
+static void
+OvalPoly(FPt *c, FPt *u, WWFixedAsDWord w, WWFixedAsDWord h, word n)
+{
+    FPt v;
+    word i;
+    WWFixedAsDWord a;
+
+    v.x = -(sdword) u->y;
+    v.y = u->x;
+    for (i = 0; i < n; i++) {
+        a = MakeWWFixed(360) / n * i;
+        Along(&poly[i], c, u, GrMulWWFixed((sdword) w / 2, GrQuickCosine(a)));
+        Along(&poly[i], &poly[i], &v, GrMulWWFixed((sdword) h / 2, GrQuickSine(a)));
+    }
+    nPoly = n;
+}
+
+/* gerader Weg von a nach b mit halbrunden Enden, damit Stuecke ohne Luecke
+ * aneinanderpassen */
+#define CAP_PTS     8
+
+static void
+PathPoly(FPt *a, FPt *b, FPt *u, WWFixedAsDWord w)
+{
+    FPt  v;
+    word i, k;
+    WWFixedAsDWord ang, r = w / 2;
+
+    v.x = -(sdword) u->y;
+    v.y = u->x;
+    nPoly = 0;
+    for (k = 0; k < 2; k++)
+        for (i = 0; i <= CAP_PTS; i++) {
+            /* erst um b von -90 bis 90 Grad, dann um a von 90 bis 270 */
+            ang = MakeWWFixed((270 + k * 180 + i * (180 / CAP_PTS)) % 360) +
+                  (sdword) MakeWWFixed(180 % CAP_PTS) * i / CAP_PTS;
+            Along(&poly[nPoly], k ? a : b, u, GrMulWWFixed(r, GrQuickCosine(ang)));
+            Along(&poly[nPoly], &poly[nPoly], &v, GrMulWWFixed(r, GrQuickSine(ang)));
+            nPoly++;
+        }
+}
+
+/***********************************************************************
+ *              SmoothPoly
+ ***********************************************************************
+ * ZWECK:       Freihaendig gezogene Linie glaetten: jeder Punkt rueckt zum
+ *              Mittel seiner Nachbarn (Gewichte 1-2-1).
+ * PARAMETER:   closed  TRUE: Umriss, FALSE: Linie mit festen Enden
+ *              times   so oft
+ ***********************************************************************/
+static void
+SmoothPoly(Boolean closed, word times)
+{
+    FPt prev, first, cur, *next;
+    word i;
+
+    if (nPoly < 4) return;
+    while (times--) {
+        first = poly[0];
+        prev = poly[nPoly - 1];
+        for (i = 0; i < nPoly; i++) {
+            cur = poly[i];
+            next = (i + 1 < nPoly) ? &poly[i + 1] : &first;
+            if (closed || (i > 0 && i + 1 < nPoly)) {
+                poly[i].x = ((sdword) prev.x + 2 * (sdword) cur.x + (sdword) next->x) / 4;
+                poly[i].y = ((sdword) prev.y + 2 * (sdword) cur.y + (sdword) next->y) / 4;
+            }
+            prev = cur;
+        }
+    }
+}
+
+/***********************************************************************
+ *              CurvePoly
+ ***********************************************************************
+ * ZWECK:       Aus der Mittellinie in poly[] den Umriss eines
+ *              geschwungenen Wegs machen.
+ * PARAMETER:   w     Breite in Punkten
+ * RUECKGABE:   Laenge der Mittellinie in Punkten
+ * VORGEHEN:    An jedem Punkt nach links und rechts um die halbe Breite
+ *              versetzen, quer zur Richtung seiner Nachbarn. Dafuer darf
+ *              die Mittellinie hoechstens MAXPOLY / 2 Punkte haben.
+ ***********************************************************************/
+static WWFixedAsDWord
+CurvePoly(WWFixedAsDWord w)
+{
+    static FPt left[MAXPOLY / 2];
+    word i, n = nPoly;
+    FPt  *a, *b, u;
+    WWFixedAsDWord len, total = 0;
+
+    for (i = 0; i < n; i++) {
+        a = &poly[i ? i - 1 : 0];
+        b = &poly[(i + 1 < n) ? i + 1 : i];
+        len = Hypot(b->x - a->x, b->y - a->y);
+        if (i) total += Hypot(poly[i].x - a->x, poly[i].y - a->y);
+        if (len < 0x4000) len = 0x4000;
+        u.x = -(sdword) GrSDivWWFixed(b->y - a->y, len);        /* quer dazu */
+        u.y = GrSDivWWFixed(b->x - a->x, len);
+        Along(&left[i], &poly[i], &u, w / 2);
+        /* rechte Seite vorerst daneben merken: poly[] wird noch gebraucht */
+        poly[MAXPOLY - 1 - i].x = 2 * (sdword) poly[i].x - (sdword) left[i].x;
+        poly[MAXPOLY - 1 - i].y = 2 * (sdword) poly[i].y - (sdword) left[i].y;
+    }
+    /* linke Seite hin, rechte Seite zurueck. Die rechte liegt schon
+     * rueckwaerts am Ende der Tabelle */
+    for (i = 0; i < n; i++) poly[i] = left[i];
+    for (i = 0; i < n; i++) poly[n + i] = poly[MAXPOLY - n + i];
+    nPoly = 2 * n;
+    return total;
+}
+
+/***********************************************************************
+ *              FacePoly
+ ***********************************************************************
+ * ZWECK:       Die von Grenzen, Zaeunen, Mauern oder Hecken umschlossene
+ *              Flaeche um den Punkt p finden.
+ * RUECKGABE:   TRUE, wenn sie geschlossen ist; Umriss in poly[]
+ * VORGEHEN:    1. Vom Punkt nach rechts gehen bis zur naechsten Linie.
+ *              2. An ihr entlang nach oben laufen; die Flaeche liegt dann
+ *                 links. An jeder Ecke und Einmuendung so weit links
+ *                 abbiegen wie moeglich, an losen Enden umkehren.
+ *              3. Wieder am Anfang: geschlossen. Laeuft der Weg dabei
+ *                 andersherum, ging es aussen herum: Der Punkt liegt nicht
+ *                 in einer umschlossenen Flaeche.
+ * HINWEIS:     Linien muessen sich an Enden treffen (das besorgt das
+ *              Fangen); blosses Ueberkreuzen gilt nicht als Ecke.
+ ***********************************************************************/
+#define FACE_TOL    0x18000             /* 1,5 Punkt */
+
+/* Fusspunkt von p auf der Linie w: Lage t und Abstand d */
+static void _near
+Project(Wall *w, FPt *p, WWFixedAsDWord *t, WWFixedAsDWord *d)
+{
+    FPt r;
+
+    r.x = p->x - w->a.x;
+    r.y = p->y - w->a.y;
+    *t = Dot(&r, &w->u);
+    *d = AbsW(GrMulWWFixed(r.y, w->u.x) - GrMulWWFixed(r.x, w->u.y));
+}
+
+static Boolean
+FacePoly(FPt *p)
+{
+    word i, k, w = MAXWALL, start, step, n, bw;
+    WWFixedAsDWord x, bx = 0x7fffffff, t, d, goal, best;
+    sdword turn, bturn, side, along;
+    FPt  pos, u, u0, node, c, hit, *e;
+    sdword sum = 0;
+
+    /* 1. naechste Linie rechts vom Punkt */
+    for (i = 0; i < nWalls && walls[i].kind < NLINES; i++) {
+        Wall *q = &walls[i];
+
+        if (((sdword) q->a.y > (sdword) p->y) == ((sdword) q->b.y > (sdword) p->y)) continue;
+        x = q->a.x + GrMulWWFixed(q->b.x - q->a.x,
+                                  GrSDivWWFixed(p->y - q->a.y, q->b.y - q->a.y));
+        if ((sdword) x < (sdword) p->x || (sdword) x >= (sdword) bx) continue;
+        bx = x;
+        w = i;
+    }
+    if (w == MAXWALL) return FALSE;
+    for (n = 0; n < nWalls && walls[n].kind < NLINES; n++) ;    /* nur echte Linien */
+
+    /* 2. nach oben loslaufen */
+    hit.x = bx;
+    hit.y = p->y;
+    pos = hit;
+    u = walls[w].u;
+    if ((sdword) u.y > 0) { u.x = -(sdword) u.x; u.y = -(sdword) u.y; }
+    u0 = u;
+    start = w;
+    nPoly = 0;
+    for (step = 0; ; step++) {
+        /* naechster Knoten: Ende dieser Linie oder eine Einmuendung davor */
+        Boolean fwd = (sdword) Dot(&u, &walls[w].u) > 0;
+
+        node = fwd ? walls[w].b : walls[w].a;
+        c.x = node.x - pos.x;
+        c.y = node.y - pos.y;
+        best = Dot(&c, &u);
+        for (i = 0; i < n; i++) {
+            if (i == w) continue;
+            for (k = 0; k < 2; k++) {
+                e = k ? &walls[i].b : &walls[i].a;
+                Project(&walls[w], e, &t, &d);
+                if (d > FACE_TOL) continue;
+                c.x = e->x - pos.x;
+                c.y = e->y - pos.y;
+                along = Dot(&c, &u);
+                if (along > (sdword) FACE_TOL * 2 && along < (sdword) best) {
+                    best = along;
+                    node = *e;
+                }
+            }
+        }
+        /* 3. liegt der Anfang auf diesem Stueck, ist die Runde zu Ende */
+        if (step && w == start && (sdword) Dot(&u, &u0) > 0) {
+            c.x = hit.x - pos.x;
+            c.y = hit.y - pos.y;
+            goal = Dot(&c, &u);
+            if ((sdword) goal >= 0 && (sdword) goal <= (sdword) best) break;
+        }
+        if (nPoly >= MAXPOLY) return FALSE;
+        poly[nPoly++] = node;
+
+        /* am weitesten links weiter */
+        bturn = -0x40000;
+        bw = w;
+        c = u;
+        for (i = 0; i < n; i++) {
+            Project(&walls[i], &node, &t, &d);
+            if (d > FACE_TOL || (sdword) t < -(sdword) FACE_TOL ||
+                (sdword) t > (sdword) (walls[i].len + FACE_TOL)) continue;
+            for (k = 0; k < 2; k++) {
+                FPt q = walls[i].u;
+
+                /* k = 0: zum Ende b hin, k = 1: zum Anfang a hin */
+                if (k == 0 && (sdword) t > (sdword) (walls[i].len - FACE_TOL)) continue;
+                if (k == 1 && (sdword) t < (sdword) FACE_TOL) continue;
+                if (k) { q.x = -(sdword) q.x; q.y = -(sdword) q.y; }
+                along = Dot(&q, &u);
+                side = GrMulWWFixed(q.x, u.y) - GrMulWWFixed(q.y, u.x); /* > 0: links */
+                turn = 0x10000 - along;                 /* 0 geradeaus, 2 zurueck */
+                if (side < 0) turn = -turn;
+                if (along < -0xffe0L) turn = -0x30000;  /* umkehren nur zur Not */
+                if (turn > bturn) {
+                    bturn = turn;
+                    bw = i;
+                    c = q;
+                }
+            }
+        }
+        if (bturn == -0x40000) return FALSE;
+        pos = node;
+        w = bw;
+        u = c;
+    }
+    if (nPoly < 3) return FALSE;
+    /* Umlaufsinn: Flaeche in ganzen Punkten */
+    for (i = 0, k = nPoly - 1; i < nPoly; k = i++)
+        sum += (sdword) (sword) IntegerOf(poly[k].x) * (sword) IntegerOf(poly[i].y) -
+               (sdword) (sword) IntegerOf(poly[i].x) * (sword) IntegerOf(poly[k].y);
+    return sum < 0;
+}
+
+/***********************************************************************
+ *              Gebaeude
+ ***********************************************************************/
+#define RF_FLAT     0           /* Flachdach */
+#define RF_GABLE    1           /* Satteldach: First */
+#define RF_HIP      2           /* Walmdach: First und Grate */
+#define RF_GLASS    3           /* Gewaechshaus: Sprossen */
+#define RF_OPEN     4           /* Carport: nur Umriss und Diagonalen */
+#define RF_HATCH    5           /* Nachbar: Schraffur */
+
+typedef struct {
+    byte color;                 /* C_... */
+    byte roof;                  /* RF_... */
+    word dm;                    /* Hoehe in dm fuer den Schatten */
+} HouseDef;
+
+/* NEUES GEBAEUDE: Zeile hier, Name in StrHouses (gplan.goh), Knopf in
+ * GPHouseList (gbar.goh), jeweils am Ende; NHOUSES erhoehen. */
+static const HouseDef houseTab[NHOUSES] = {
+    { C_ROOF,  RF_GABLE, 80 },          /* Wohnhaus mit Satteldach */
+    { C_ROOF,  RF_HIP,   80 },          /* Wohnhaus mit Walmdach */
+    { C_GRAY,  RF_FLAT,  60 },          /* Haus mit Flachdach */
+    { C_GRAY,  RF_GABLE, 30 },          /* Garage */
+    { C_WOOD,  RF_GABLE, 26 },          /* Gartenhaus */
+    { C_WATER, RF_GLASS, 24 },          /* Gewaechshaus */
+    { C_SLAB,  RF_OPEN,  26 },          /* Carport */
+    { C_GRAY,  RF_HATCH, 80 }           /* Nachbargebaeude */
+};
+
+/***********************************************************************
+ *              AddHouse
+ ***********************************************************************
+ * ZWECK:       Gebaeude von oben zeichnen: Dachflaeche, First, Umriss.
+ * PARAMETER:   kind    Art, Zeile in houseTab
+ *              c       Mitte
+ *              angle   Drehung im Uhrzeigersinn in Grad
+ *              w, h    Breite und Tiefe in Punkten
+ *              mark    MARK_HOUSE oder MARK_LEGEND
+ ***********************************************************************/
+static void
+AddHouse(word kind, FPt *c, word angle, WWFixedAsDWord w, WWFixedAsDWord h, word mark)
+{
+    const HouseDef *d = &houseTab[kind];
+    GStateHandle  gs;
+    VMBlockHandle vm;
+    sword x = UN(w / 2), y = UN(h / 2), i, s, t = UN_PER_PT;
+    Boolean wide = x >= y;
+
+    if (x < 3 * t || y < 3 * t) t = t / 2;      /* kleine Gebaeude: duenner Rand */
+    gs = GrCreateGString(BodyFile(), GST_VMEM, &vm);
+    GsReset(gs);
+    /* dicker Umriss: schwarzes Rechteck, darauf etwas kleiner die Farbe */
+    AreaColor(gs, C_BLK);
+    GrFillRect(gs, -x, -y, x, y);
+    AreaColor(gs, (opts & OP_COLOR) ? d->color : C_WHT);
+    GrFillRect(gs, -x + t, -y + t, x - t, y - t);
+    LineColor(gs, C_BLK);
+    x -= t;
+    y -= t;
+    s = wide ? y : x;                           /* halbe kurze Seite */
+    switch (d->roof) {
+        case RF_GABLE:
+            if (opts & OP_COLOR && d->color == C_ROOF) {
+                AreaColor(gs, C_ROOF2);         /* Schattenseite des Dachs */
+                if (wide) GrFillRect(gs, -x, 0, x, y);
+                else      GrFillRect(gs, 0, -y, x, y);
+            }
+            if (wide) GrDrawLine(gs, -x, 0, x, 0);
+            else      GrDrawLine(gs, 0, -y, 0, y);
+            break;
+        case RF_HIP:
+            if (wide) {
+                GrDrawLine(gs, -x + s, 0, x - s, 0);
+                GrDrawLine(gs, -x, -y, -x + s, 0);
+                GrDrawLine(gs, -x, y, -x + s, 0);
+                GrDrawLine(gs, x, -y, x - s, 0);
+                GrDrawLine(gs, x, y, x - s, 0);
+            } else {
+                GrDrawLine(gs, 0, -y + s, 0, y - s);
+                GrDrawLine(gs, -x, -y, 0, -y + s);
+                GrDrawLine(gs, x, -y, 0, -y + s);
+                GrDrawLine(gs, -x, y, 0, y - s);
+                GrDrawLine(gs, x, y, 0, y - s);
+            }
+            break;
+        case RF_FLAT:
+            GrDrawRect(gs, -x + t, -y + t, x - t, y - t);
+            break;
+        case RF_GLASS:
+            for (i = -3; i <= 3; i++) {
+                if (wide) GrDrawLine(gs, (sword) ((sdword) x * i / 4), -y, (sword) ((sdword) x * i / 4), y);
+                else      GrDrawLine(gs, -x, (sword) ((sdword) y * i / 4), x, (sword) ((sdword) y * i / 4));
+            }
+            if (wide) GrDrawLine(gs, -x, 0, x, 0);
+            else      GrDrawLine(gs, 0, -y, 0, y);
+            break;
+        case RF_OPEN:
+            GrDrawLine(gs, -x, -y, x, y);
+            GrDrawLine(gs, -x, y, x, -y);
+            break;
+        case RF_HATCH:
+            /* Schraffur unter 45 Grad: x + y = i, am Rechteck abgeschnitten */
+            s = 9 * UN_PER_PT;
+            for (i = -x - y + s; i < x + y; i += s) {
+                sword xa = (i + y < x) ? i + y : x, xb = (i - y > -x) ? i - y : -x;
+
+                GrDrawLine(gs, xa, i - xa, xb, i - xb);
+            }
+            break;
+    }
+    GrEndGString(gs);
+    GrDestroyGString(gs, 0, GSKT_LEAVE_DATA);
+    AddGString(vm, c, MakeWWFixed(1) / UN_PER_PT, MakeWWFixed(angle ? 360 - angle : 0), mark, kind);
+}
+
+/***********************************************************************
+ *              Beschriften
+ ***********************************************************************/
+
+/* Text zu einem Garten-Objekt: Name, bei Flaechen und Gebaeuden auf Wunsch
+ * mit Quadratmetern in einer zweiten Zeile. FALSE: kein Name bekannt */
+static Boolean
+ObjectName(optr o, word mark, word id, char *buf, Boolean *m2)
+{
+    char *p;
+
+    *m2 = FALSE;
+    switch (mark) {
+        case MARK_AREA:   p = PutField(buf, @StrAreas, AREA_KIND(id)); break;
+        case MARK_HOUSE:  p = PutField(buf, @StrHouses, id); break;
+        case MARK_LINE:   PutField(buf, @StrLines, id); return TRUE;
+        case MARK_SYMBOL: PutField(buf, @StrSyms, id); return TRUE;
+        default:          return FALSE;
+    }
+    if (opts & OP_AREA) {
+        *m2 = TRUE;
+        p = PutS(p, "\r");
+        p = PutM2(p, (mark == MARK_AREA) ? AreaCm2(o, id) : BoxCm2(o));
+        PutS(p, " m2");
+    }
+    return TRUE;
+}
+
+static void
+AddNameLabel(FPt *c, char *buf, Boolean m2)
+{
+    char *s;
+    word w, n = 0, best = 0, size = (gScale <= 100) ? 10 : 9;
+
+    /* Rahmen so breit wie die laengste Zeile, damit nichts umbricht */
+    for (s = buf; ; s++) {
+        if (*s && *s != '\r') { n++; continue; }
+        if (n > best) best = n;
+        n = 0;
+        if (!*s) break;
+    }
+    w = best * (size * 2 / 3) + 10;
+    AddText(c, w, m2 ? 2 * size + 4 : size + 3, buf, size, m2, 0, MARK_LABEL);
+}
+
+/***********************************************************************
+ *              FindObject
+ ***********************************************************************
+ * ZWECK:       Welches Garten-Objekt liegt an dieser Stelle?
+ * PARAMETER:   p         Punkt
+ *              mark, id  bekommen seine Marke
+ * RUECKGABE:   das kleinste Objekt, dessen umschliessendes Rechteck den
+ *              Punkt enthaelt, oder NullOptr
+ ***********************************************************************/
+static optr
+FindObject(FPt *p, word *mark, word *id)
+{
+    RectDWFixed r;
+    optr  o, best = NullOptr;
+    word  m, i;
+    sdword l, t, rr, b, x = (sword) IntegerOf(p->x), y = (sword) IntegerOf(p->y);
+    dword size, bs = 0xffffffff;
+
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) {
+        m = MarkOf(o, &i);
+        if (m != MARK_AREA && m != MARK_HOUSE && m != MARK_SYMBOL && m != MARK_LINE) continue;
+        @call o::MSG_GO_GET_DWF_PARENT_BOUNDS(&r);
+        l = r.RDWF_left.DWF_int;  t = r.RDWF_top.DWF_int;
+        rr = r.RDWF_right.DWF_int + 1;  b = r.RDWF_bottom.DWF_int + 1;
+        if (x < l || x > rr || y < t || y > b) continue;
+        size = (dword) (rr - l) * (b - t);
+        if (m == MARK_LINE) {
+            /* schraege Linien nur, wenn der Punkt wirklich darauf liegt */
+            FPt q[4], u, c;
+            WWFixedAsDWord len;
+
+            ObjCorners(o, q);
+            len = Hypot(q[2].x - q[0].x, q[2].y - q[0].y);
+            if (len < 0x10000) continue;
+            u.x = GrSDivWWFixed(q[2].x - q[0].x, len);
+            u.y = GrSDivWWFixed(q[2].y - q[0].y, len);
+            c.x = p->x - q[0].x;
+            c.y = p->y - q[0].y;
+            if (AbsW(GrMulWWFixed(c.x, u.y) - GrMulWWFixed(c.y, u.x)) > 0x50000) continue;
+            size = 1;
+        }
+        if (size > bs) continue;
+        bs = size;
+        best = o;
+        *mark = m;
+        *id = i;
+    }
+    return best;
+}
+
+/***********************************************************************
+ *              Der ganze Plan
+ ***********************************************************************
+ * Umrechnen, Drehen und Verschieben betreffen nur die Zeichnung, nicht
+ * Plankopf und Legende.
+ ***********************************************************************/
+static Boolean
+Fixed(word mark)
+{
+    return mark == MARK_FRAME || mark == MARK_LEGEND;
+}
+
+/***********************************************************************
+ *              PlanBounds
+ ***********************************************************************
+ * ZWECK:       Umschliessendes Rechteck der Zeichnung (ohne Schatten).
+ * RUECKGABE:   FALSE, wenn noch nichts gezeichnet ist
+ ***********************************************************************/
+static Boolean
+PlanBounds(FPt *lo, FPt *hi)
+{
+    RectDWFixed r;
+    word id, k;
+    optr o;
+    Boolean any = FALSE;
+
+    lo->x = lo->y = 0x7fffffff;
+    hi->x = hi->y = 0x80000000;
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) {
+        k = MarkOf(o, &id);
+        if (Fixed(k) || k == MARK_SHADOW) continue;
+        @call o::MSG_GO_GET_DWF_PARENT_BOUNDS(&r);
+        if ((sdword) DWFtoW(r.RDWF_left) < (sdword) lo->x) lo->x = DWFtoW(r.RDWF_left);
+        if ((sdword) DWFtoW(r.RDWF_top) < (sdword) lo->y) lo->y = DWFtoW(r.RDWF_top);
+        if ((sdword) DWFtoW(r.RDWF_right) > (sdword) hi->x) hi->x = DWFtoW(r.RDWF_right);
+        if ((sdword) DWFtoW(r.RDWF_bottom) > (sdword) hi->y) hi->y = DWFtoW(r.RDWF_bottom);
+        any = TRUE;
+    }
+    return any;
+}
+
+/* Texte und Hoehenpunkte bleiben beim Umrechnen gleich gross und beim
+ * Drehen aufrecht */
+static Boolean _near
+StaysUpright(optr o, word m)
+{
+    return m == MARK_LEVEL || IsClass(o, (ClassStruct *) &TextGuardianClass);
+}
+
+/***********************************************************************
+ *              RescaleAll
+ ***********************************************************************
+ * ZWECK:       Die vorhandene Zeichnung auf einen neuen Massstab bringen:
+ *              1:200 -> 1:100 macht alles auf dem Blatt doppelt so gross.
+ * PARAMETER:   from, to  alter und neuer Massstab
+ * VORGEHEN:    Abstand jedes Objekts von der Mitte des Plans und seine
+ *              Groesse mal from/to. Linien bekommen die Staerke, die zum
+ *              neuen Massstab gehoert; Texte behalten ihre Groesse.
+ * HINWEIS:     Danach gilt gScale = to.
+ ***********************************************************************/
+static void
+RescaleAll(word from, word to)
+{
+    GrObjAnchoredScaleData sd;
+    WWFixedAsDWord f = GrUDivWWFixed(MakeWWFixed(from), MakeWWFixed(to));
+    WWFixed nw;
+    FPt  lo, hi, c, m;
+    word id, k;
+    optr o;
+
+    if (!PlanBounds(&lo, &hi)) return;
+    gScale = to;                                /* fuer LineWidth() */
+    m.x = lo.x + (sdword) (hi.x - lo.x) / 2;
+    m.y = lo.y + (sdword) (hi.y - lo.y) / 2;
+    Deselect();
+    @call process::MSG_GEN_PROCESS_UNDO_IGNORE_ACTIONS(FALSE);
+    WW(sd.GOASD_scale.GOSD_xScale) = f;
+    WW(sd.GOASD_scale.GOSD_yScale) = f;
+    sd.GOASD_scaleAnchor = HANDLE_CENTER;
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) {
+        k = MarkOf(o, &id);
+        if (Fixed(k)) continue;
+        GetCenter(o, &c);
+        c.x = m.x + GrMulWWFixed(c.x - m.x, f);
+        c.y = m.y + GrMulWWFixed(c.y - m.y, f);
+        if (!StaysUpright(o, k)) {
+            if (k == MARK_LINE && id < NLINES) {
+                WW(nw) = LineWidth(&lineTab[id]);
+                @call o::MSG_GO_SET_LINE_WIDTH(nw);
+            }
+            @call o::MSG_GO_SCALE(&sd);
+        }
+        SetCenter(o, &c);
+    }
+    @call process::MSG_GEN_PROCESS_UNDO_ACCEPT_ACTIONS();
+}
+
+/* Zeichnung verschieben */
+static void
+MovePlan(WWFixedAsDWord dx, WWFixedAsDWord dy)
+{
+    FPt  c;
+    word id;
+    optr o;
+
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) {
+        if (Fixed(MarkOf(o, &id))) continue;
+        GetCenter(o, &c);
+        c.x += dx;
+        c.y += dy;
+        SetCenter(o, &c);
+    }
+    haveLast = havePath = FALSE;
+}
+
+/***********************************************************************
+ *              RotatePlan
+ ***********************************************************************
+ * ZWECK:       Zeichnung um 90 Grad im Uhrzeigersinn drehen, etwa damit das
+ *              Grundstueck besser auf das Blatt passt. Texte wandern mit,
+ *              bleiben aber aufrecht. Die Nordrichtung dreht sich in
+ *              gcmd.goh mit.
+ * PARAMETER:   to  neue Mitte des Plans
+ ***********************************************************************/
+static void
+RotatePlan(FPt *to)
+{
+    FPt  lo, hi, c, m;
+    WWFixedAsDWord dx;
+    word id, k;
+    optr o;
+
+    if (!PlanBounds(&lo, &hi)) return;
+    m.x = lo.x + (sdword) (hi.x - lo.x) / 2;
+    m.y = lo.y + (sdword) (hi.y - lo.y) / 2;
+    Deselect();
+    @call process::MSG_GEN_PROCESS_UNDO_IGNORE_ACTIONS(FALSE);
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) {
+        k = MarkOf(o, &id);
+        if (Fixed(k)) continue;
+        GetCenter(o, &c);
+        dx = c.x - m.x;
+        c.x = to->x - (c.y - m.y);
+        c.y = to->y + dx;
+        if (!StaysUpright(o, k))
+            @call o::MSG_GO_ROTATE(MakeWWFixed(270), HANDLE_CENTER);
+        SetCenter(o, &c);
+    }
+    @call process::MSG_GEN_PROCESS_UNDO_ACCEPT_ACTIONS();
+    haveLast = havePath = FALSE;
+}
+
+#pragma code_seg()

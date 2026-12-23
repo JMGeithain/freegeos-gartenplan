@@ -1,0 +1,32 @@
+GARTENPLAN 1.0 FÜR FREEGEOS
+===========================
+
+Garten- und Landschaftsplaner. Enthält die Werkzeuge, Menüs und Leisten
+von GeoDraw und dazu das Menü und die Leiste "Garten".
+
+INSTALLATION
+  GARTEN.GEO in den Ordner WORLD der FreeGEOS-Installation kopieren
+  (GARTENEC.GEO nur für das Fehlerprüf-System).
+  BEISPIEL.000 (Beispielgarten) in den Ordner DOCUMENT kopieren.
+
+SCHRITT FÜR SCHRITT
+  1. Linie: Grundstücksgrenze ziehen.
+  2. Füllen: ins Grundstück klicken, es wird Rasen.
+  3. Gebäude aufziehen, Terrasse, Beete und Teich als Flächen.
+  4. Wege ziehen, Tore in den Zaun setzen.
+  5. Katalog: Pflanzen und Ausstattung setzen, auch als Reihe.
+  6. Sonne und Schatten zeichnen, Grenzabstände prüfen.
+  7. Plan einrichten, danach drucken.
+  Esc oder ein zweiter Klick auf das Werkzeug führt zum Zeiger zurück.
+
+GUT ZU WISSEN
+  Die Beschriftung nennt die ganze Fläche; Liste und Legende ziehen ab,
+  was vollständig darauf liegt.
+  Schatten und Legende nach Änderungen neu zeichnen.
+  Grenzabstände sind Landesrecht. Voreingestellt ist Sachsen, innerhalb
+  bebauter Ortsteile: 0,50 m bis 2 m Höhe, darüber 2,00 m.
+  Drehen, Zentrieren, Einrichten und Umrechnen lassen sich nicht mit
+  Rückgängig zurücknehmen.
+  Zum Drucken in A3 im Druckdialog unter Optionen "A3" wählen.
+
+2026 (c) Johannes Möller, Syhra - Apache-2.0

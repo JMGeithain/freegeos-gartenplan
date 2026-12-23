@@ -1,0 +1,826 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  DATEI:     gobj.goh  -  Zeichenobjekte erzeugen und wiederfinden
+ *
+ *  Alle Teile eines Gartenplans sind gewoehnliche Objekte der GrObj-
+ *  Bibliothek. Ablauf beim Erzeugen (wie beim Einfuegen in GeoDraw):
+ *    1. MSG_GB_INSTANTIATE_GROBJ     Objekt in der Dokumentdatei anlegen
+ *    2. MSG_GO_INIT_BASIC_DATA       Mitte, Groesse, Drehung
+ *    3. MSG_GO_SET_AREA/LINE_ATTR    Farben und Linie
+ *    4. MSG_GO_NOTIFY_GROBJ_VALID    fertig
+ *    5. MSG_GB_ADD_GROBJ_THEN_DRAW   ins Blatt haengen und zeichnen
+ *
+ *  SPDX-License-Identifier: Apache-2.0
+ *  2026 (c) Johannes Moeller, Syhra
+ *
+ ***********************************************************************/
+
+#pragma code_seg("ObjCode")
+
+#define WW(f)   (*(WWFixedAsDWord *) &(f))      /* WWFixed <-> dword */
+
+/* 16.16 Punkte -> Einheiten der Grafikfolgen (1/16 Punkt) */
+#define UN_PER_PT   16
+#define UN(v)       ((sword) (((sdword) (v) + 0x800) >> 12))
+
+/* ---- Farben: Nummer -> Rot, Gruen, Blau ---- */
+#define C_NONE      0           /* keine Flaeche */
+#define C_WHT       1           /* weiss */
+#define C_WOOD      2           /* Holz */
+#define C_SOFT      3           /* Polster */
+#define C_WATER     4           /* helles Wasser, Glas */
+#define C_LEAF1     5           /* Laub: hell */
+#define C_LEAF2     6           /* mittel */
+#define C_LEAF3     7           /* dunkel, auch Umriss der Pflanzen */
+#define C_CONI      8           /* Nadeln */
+#define C_BLUEGR    9           /* blaugruene Blaetter */
+#define C_GRAY      10
+#define C_DARK      11
+#define C_BLK       12
+#define C_CRIM       13          /* Blueten, Fruechte */
+#define C_ROSE      14
+#define C_YEL       15
+#define C_ORNG      16
+#define C_LILA      17
+#define C_AZUR      18
+#define C_UMBER     19
+#define C_LAWN      20          /* Flaechen */
+#define C_MEADOW    21
+#define C_BED       22
+#define C_VEG       23
+#define C_SHRUB     24
+#define C_COVER     25
+#define C_MULCH     26
+#define C_GRAVEL    27
+#define C_PAVE      28
+#define C_SLAB      29
+#define C_DECK      30
+#define C_SAND      31
+#define C_POND      32
+#define C_SOIL      33
+#define C_TAR       34
+#define C_HEDGE     35
+#define C_ROOF      36          /* Gebaeude */
+#define C_ROOF2     37
+#define C_STONE     38
+#define C_SHADE     39          /* Schatten */
+
+static const byte rgb[40][3] = {
+    { 255, 255, 255 }, { 255, 255, 255 }, { 222, 184, 135 }, { 206, 218, 238 },
+    { 200, 230, 248 }, { 168, 214, 128 }, { 116, 178, 92 },  { 52, 110, 52 },
+    { 86, 146, 104 },  { 150, 190, 176 }, { 212, 212, 212 }, { 96, 96, 96 },
+    { 0, 0, 0 },       { 214, 44, 44 },   { 240, 140, 176 }, { 250, 214, 60 },
+    { 242, 146, 48 },  { 160, 116, 206 }, { 40, 96, 208 },   { 128, 84, 44 },
+    { 200, 230, 168 }, { 212, 230, 156 }, { 232, 218, 192 }, { 222, 198, 160 },
+    { 160, 204, 140 }, { 178, 216, 178 }, { 204, 164, 124 }, { 236, 230, 212 },
+    { 222, 210, 202 }, { 230, 230, 222 }, { 226, 190, 144 }, { 248, 236, 190 },
+    { 156, 206, 240 }, { 202, 176, 144 }, { 194, 194, 198 }, { 116, 166, 84 },
+    { 226, 148, 116 }, { 208, 122, 92 },  { 164, 158, 148 }, { 70, 74, 96 }
+};
+
+/***********************************************************************
+ *              NewShape
+ ***********************************************************************
+ * ZWECK:       Zeichenobjekt anlegen (noch ohne Farben, noch nicht im
+ *              Blatt).
+ * PARAMETER:   class  RectClass, EllipseClass, LineClass, ArcClass ...
+ *              c      Mitte auf dem Blatt
+ *              w, h   Breite und Hoehe vor dem Drehen; bei einer Linie
+ *                     duerfen sie negativ sein (Richtung)
+ *              u      Richtung der x-Achse des Objekts (Laenge 1)
+ ***********************************************************************/
+static optr
+NewShape(ClassStruct *class, FPt *c, WWFixedAsDWord w, WWFixedAsDWord h, FPt *u)
+{
+    BasicInit bi;
+    optr obj;
+
+    obj = @call gBody::MSG_GB_INSTANTIATE_GROBJ(class);
+    bi.BI_center.PDF_x.DWF_int = (sword) IntegerOf(c->x);
+    bi.BI_center.PDF_x.DWF_frac = FractionOf(c->x);
+    bi.BI_center.PDF_y.DWF_int = (sword) IntegerOf(c->y);
+    bi.BI_center.PDF_y.DWF_frac = FractionOf(c->y);
+    WW(bi.BI_width) = w;
+    WW(bi.BI_height) = h;
+    WW(bi.BI_transform.GTM_e11) = u->x;
+    WW(bi.BI_transform.GTM_e12) = u->y;
+    WW(bi.BI_transform.GTM_e21) = -(sdword) u->y;
+    WW(bi.BI_transform.GTM_e22) = u->x;
+    @call obj::MSG_GO_INIT_BASIC_DATA(&bi);
+    return obj;
+}
+
+/***********************************************************************
+ *              SetStyleLS / SetStyle
+ ***********************************************************************
+ * ZWECK:       Flaeche und Linie eines Objekts festlegen.
+ * PARAMETER:   fill    Fuellfarbe C_..., C_NONE = durchsichtig
+ *              line    Linienfarbe C_..., C_NONE = keine Linie
+ *              width   Linienstaerke in Punkten (16.16)
+ *              end     Linienende LE_...
+ *              ls      Strichart LS_... (nur SetStyleLS)
+ *              mark    Marke MARK_... (0 = keine), siehe garten.goc
+ *              id      Nummer zur Marke
+ ***********************************************************************/
+static void
+SetStyleLS(optr obj, byte fill, byte line, WWFixedAsDWord width, LineEnd end,
+           LineStyle ls, word mark, word id)
+{
+    GrObjBaseAreaAttrElement aa;
+    GLineAttr la;
+
+    memset(&aa, 0, sizeof(aa));
+    aa.GOBAAE_r = rgb[fill][0];
+    aa.GOBAAE_g = rgb[fill][1];
+    aa.GOBAAE_b = rgb[fill][2];
+    aa.GOBAAE_mask = (fill == C_NONE) ? SDM_0 : SDM_100;
+    aa.GOBAAE_drawMode = MM_COPY;
+    aa.GOBAEE_pattern.HP_type = PT_SOLID;
+    aa.GOBAEE_backR = aa.GOBAEE_backG = aa.GOBAEE_backB = 255;
+    aa.GOBAEE_aaeType = (byte) GOAAET_BASE;
+    aa.GOBAAE_areaInfo = GOAAIR_TRANSPARENT;
+    @call obj::MSG_GO_SET_AREA_ATTR(&aa);
+
+    memset(&la, 0, sizeof(la));
+    la.LA_r = rgb[line][0];
+    la.LA_g = rgb[line][1];
+    la.LA_b = rgb[line][2];
+    la.LA_end = end;
+    la.LA_join = LJ_MITERED;
+    WW(la.LA_width) = width;
+    la.LA_mask = (line == C_NONE) ? SDM_0 : SDM_100;
+    la.LA_lineStyle = ls;
+    WW(la.LA_miter) = MakeWWFixed(11);          /* Vorgabe von GrObj */
+    if (mark) WW(la.LA_miter) = ((dword) mark << 16) | id;
+    la.LA_type = (byte) GOLAET_BASE;
+    @call obj::MSG_GO_SET_LINE_ATTR((GrObjBaseLineAttrElement *) &la);
+}
+
+/* dasselbe mit durchgezogener Linie */
+static void
+SetStyle(optr obj, byte fill, byte line, WWFixedAsDWord width, LineEnd end,
+         word mark, word id)
+{
+    SetStyleLS(obj, fill, line, width, end, LS_SOLID, mark, id);
+}
+
+/* Objekt fertigstellen, vorn ins Blatt haengen und markieren, damit es
+ * sich gleich verschieben oder gruppieren laesst */
+static void
+AddShape(optr obj)
+{
+    @call obj::MSG_GO_CALC_PARENT_DIMENSIONS();
+    @call obj::MSG_GO_NOTIFY_GROBJ_VALID();
+    @call gBody::MSG_GB_ADD_GROBJ_THEN_DRAW(obj, GOBAGOR_LAST | GOBAGOF_DRAW_LIST_POSITION);
+    @call obj::MSG_GO_BECOME_SELECTED(HUM_MANUAL);
+}
+
+/* alle eben erzeugten (markierten) Teile zu einer Gruppe machen */
+static void
+GroupSelected(void)
+{
+    @call gBody::MSG_GB_GROUP_SELECTED_GROBJS();
+}
+
+/***********************************************************************
+ *              Linien: Grenze, Zaun, Mauer, Hecke ...
+ ***********************************************************************
+ * Jede ist eine einzige Linie mit Marke MARK_LINE. Mauern und Hecken haben
+ * eine wirkliche Dicke (mm), die uebrigen eine feste Staerke auf dem
+ * Papier (pt). Die Hoehe braucht die Schattenberechnung.
+ *
+ * NEUE LINIENART: Zeile hier, Name in StrLines (gplan.goh) und Knopf in
+ * GPLineList (gbar.goh), jeweils am Ende; NLINES erhoehen.
+ ***********************************************************************/
+typedef struct {
+    byte color;                         /* C_... */
+    LineStyle style;                    /* LS_... */
+    WWFixedAsDWord pt;                  /* Staerke auf dem Papier (16.16) */
+    word mm;                            /* wirkliche Dicke, 0 = pt gilt */
+    word dm;                            /* Hoehe in dm, 0 = kein Schatten */
+} LineDef;
+
+static const LineDef lineTab[NLINES] = {
+    { C_BLK,   LS_DASHDOT, 0x18000, 0,   0 },   /* Grundstuecksgrenze */
+    { C_UMBER, LS_SOLID,   0x20000, 0,   0 },   /* Holzzaun */
+    { C_DARK,  LS_DASHED,  0x14000, 0,   0 },   /* Drahtzaun */
+    { C_DARK,  LS_SOLID,   0x18000, 240, 18 },  /* Mauer */
+    { C_HEDGE, LS_SOLID,   0x30000, 600, 18 },  /* Hecke */
+    { C_WOOD,  LS_SOLID,   0x28000, 80,  18 },  /* Sichtschutz */
+    { C_STONE, LS_SOLID,   0x18000, 400, 6 },   /* Trockenmauer */
+    { C_DARK,  LS_SOLID,   0xc000,  0,   0 }    /* Beeteinfassung */
+};
+
+/* Leitungen: Wasser, Abwasser, Strom, Tropfschlauch */
+static const LineDef pipeTab[NPIPES] = {
+    { C_AZUR,  LS_DASHED,  0x14000, 0, 0 },
+    { C_UMBER, LS_DASHED,  0x18000, 0, 0 },
+    { C_CRIM,   LS_DASHDOT, 0x14000, 0, 0 },
+    { C_AZUR,  LS_DOTTED,  0x14000, 0, 0 }
+};
+
+/* Linienstaerke auf dem Blatt im augenblicklichen Massstab */
+static WWFixedAsDWord
+LineWidth(const LineDef *d)
+{
+    WWFixedAsDWord w = d->mm ? PtFromMm(d->mm) : 0;
+
+    return (w < d->pt) ? d->pt : w;
+}
+
+/***********************************************************************
+ *              AddLine
+ ***********************************************************************
+ * ZWECK:       Linie von a nach b ins Blatt setzen.
+ * PARAMETER:   d     Aussehen: Zeile aus lineTab oder pipeTab
+ *              mark  MARK_LINE, MARK_PIPE oder MARK_LEGEND
+ *              id    Art
+ * HINWEIS:     Dicke Linien haben eckige Enden, die um die halbe Dicke
+ *              ueberstehen; so sind Ecken von selbst gefuellt.
+ ***********************************************************************/
+static void
+AddLine(FPt *a, FPt *b, const LineDef *d, word mark, word id)
+{
+    static const FPt ux = { 0x10000, 0 };
+    FPt  c;
+    optr o;
+
+    c.x = a->x + ((sdword) (b->x - a->x)) / 2;
+    c.y = a->y + ((sdword) (b->y - a->y)) / 2;
+    o = NewShape((ClassStruct *) &LineClass, &c, b->x - a->x, b->y - a->y, (FPt *) &ux);
+    SetStyleLS(o, C_NONE, d->color, LineWidth(d), d->mm ? LE_SQUARECAP : LE_BUTTCAP,
+               d->style, mark, id);
+    AddShape(o);
+}
+
+/***********************************************************************
+ *              AddText
+ ***********************************************************************
+ * ZWECK:       Text mittig um einen Punkt setzen (Beschriftung, Mass).
+ * PARAMETER:   c      Mitte auf dem Blatt
+ *              w, h   Groesse des Textrahmens in Punkten
+ *              s      Text (GEOS-Zeichensatz, Zeilen mit \r)
+ *              size   Schriftgroesse in Punkten
+ *              sup    TRUE: letztes Zeichen hochstellen (m2)
+ *              angle  Drehung in Grad gegen den Uhrzeigersinn
+ *              mark   Marke MARK_... oder 0
+ * RUECKGABE:   das Textobjekt; es ist markiert
+ ***********************************************************************/
+static optr
+AddText(FPt *c, word w, word h, char *s, word size, Boolean sup,
+        WWFixedAsDWord angle, word mark)
+{
+    GrObjInitializeData gi;
+    WWFixed ps;
+    FPt  p;
+    optr obj, ward;
+    word n = strlen(s);
+
+    obj = @call gBody::MSG_GB_INSTANTIATE_GROBJ((ClassStruct *) &MultTextGuardianClass);
+    p.x = c->x - MakeWWFixed(w) / 2;
+    p.y = c->y - MakeWWFixed(h) / 2;
+    gi.GOID_position.PDF_x.DWF_int = (sword) IntegerOf(p.x);
+    gi.GOID_position.PDF_x.DWF_frac = FractionOf(p.x);
+    gi.GOID_position.PDF_y.DWF_int = (sword) IntegerOf(p.y);
+    gi.GOID_position.PDF_y.DWF_frac = FractionOf(p.y);
+    WW(gi.GOID_width) = MakeWWFixed(w);
+    WW(gi.GOID_height) = MakeWWFixed(h);
+    @call obj::MSG_GO_INITIALIZE(&gi);
+    SetStyle(obj, C_NONE, C_NONE, 0, LE_BUTTCAP, mark, 1);
+
+    ward = @call obj::MSG_GOVG_GET_VIS_WARD_OD();
+    @call ward::MSG_VIS_TEXT_REPLACE_ALL_PTR(s, 0);
+    @call ward::MSG_VIS_TEXT_SET_FONT_ID(FID_DTC_URW_SANS, TEXT_ADDRESS_PAST_END, 0);
+    WW(ps) = MakeWWFixed(size);
+    @call ward::MSG_VIS_TEXT_SET_POINT_SIZE(ps, TEXT_ADDRESS_PAST_END, 0);
+    @call ward::MSG_VIS_TEXT_SET_PARA_ATTRIBUTES(VTPAA_JUSTIFICATION,
+        J_CENTER << VTPAA_JUSTIFICATION_OFFSET, TEXT_ADDRESS_PAST_END, 0);
+    if (sup)
+        @call ward::MSG_VIS_TEXT_SET_TEXT_STYLE(0, 0, 0, TS_SUPERSCRIPT, n, n - 1);
+    @call obj::MSG_GO_NOTIFY_GROBJ_VALID();
+    if (angle) @call obj::MSG_GO_ROTATE(angle, HANDLE_CENTER);
+    @call gBody::MSG_GB_ADD_GROBJ_THEN_DRAW(obj, GOBAGOR_LAST | GOBAGOF_DRAW_LIST_POSITION);
+    @call obj::MSG_GO_BECOME_SELECTED(HUM_MANUAL);
+    return obj;
+}
+
+/***********************************************************************
+ *              AddLabel
+ ***********************************************************************
+ * ZWECK:       Text des Plankopfs setzen: links oben ausgerichtet, mit
+ *              Farbe und auf Wunsch fett.
+ * PARAMETER:   l, t, w, h  Rahmen in Punkten
+ *              s           Text
+ *              size        Schriftgroesse in Punkten
+ *              fl          LB_BOLD, LB_CENTER
+ *              col         Farbe C_...
+ *              mark, id    Marke
+ ***********************************************************************/
+#define LB_BOLD     1
+#define LB_CENTER   2
+
+static optr
+AddLabel(sword l, sword t, word w, word h, char *s, word size, byte fl,
+         byte col, word mark, word id)
+{
+    ColorQuad cq;
+    FPt  c;
+    optr obj, ward;
+
+    c.x = MakeWWFixed(l) + MakeWWFixed(w) / 2;
+    c.y = MakeWWFixed(t) + MakeWWFixed(h) / 2;
+    obj = AddText(&c, w, h, s, size, FALSE, 0, 0);
+    SetStyle(obj, C_NONE, C_NONE, 0, LE_BUTTCAP, mark, id);
+    ward = @call obj::MSG_GOVG_GET_VIS_WARD_OD();
+    if (!(fl & LB_CENTER))
+        @call ward::MSG_VIS_TEXT_SET_PARA_ATTRIBUTES(VTPAA_JUSTIFICATION,
+            J_LEFT << VTPAA_JUSTIFICATION_OFFSET, TEXT_ADDRESS_PAST_END, 0);
+    if (fl & LB_BOLD)
+        @call ward::MSG_VIS_TEXT_SET_TEXT_STYLE(0, 0, 0, TS_BOLD, TEXT_ADDRESS_PAST_END, 0);
+    if (col != C_BLK) {
+        cq.CQ_info = CF_RGB;
+        cq.CQ_redOrIndex = rgb[col][0];
+        cq.CQ_green = rgb[col][1];
+        cq.CQ_blue = rgb[col][2];
+        @call ward::MSG_VIS_TEXT_SET_COLOR(cq, TEXT_ADDRESS_PAST_END, 0);
+    }
+    return obj;
+}
+
+/* Rechteck des Planrahmens, Ecken in Punkten */
+static void
+AddBox(sword l, sword t, sword r, sword b, byte fill, byte line,
+       WWFixedAsDWord width, word mark, word id)
+{
+    static const FPt ux = { 0x10000, 0 };
+    FPt  c;
+    optr o;
+
+    c.x = MakeWWFixed(l + r) / 2;
+    c.y = MakeWWFixed(t + b) / 2;
+    o = NewShape((ClassStruct *) &RectClass, &c, MakeWWFixed(r - l), MakeWWFixed(b - t), (FPt *) &ux);
+    SetStyle(o, fill, line, width, LE_BUTTCAP, mark, id);
+    AddShape(o);
+}
+
+/***********************************************************************
+ *              AddGString
+ ***********************************************************************
+ * ZWECK:       Fertige Grafikfolge (GString) als ein einziges Zeichen-
+ *              objekt ins Blatt setzen. So bleibt eine Pflanze oder Flaeche
+ *              mit vielen Einzelheiten ein Stueck, das sich verlustfrei
+ *              vergroessern und drucken laesst.
+ * PARAMETER:   vm      VM-Block der Grafikfolge in der Dokumentdatei; er
+ *                      gehoert danach dem Objekt
+ *              c       Mitte auf dem Blatt
+ *              scale   Vergroesserung (16.16)
+ *              angle   Drehung gegen den Uhrzeigersinn
+ *              mark, id  Marke
+ ***********************************************************************/
+static optr
+AddGString(VMBlockHandle vm, FPt *c, WWFixedAsDWord scale, WWFixedAsDWord angle,
+           word mark, word id)
+{
+    GrObjInitializeData gi;
+    GrObjAnchoredScaleData sd;
+    PointDWFixed p;
+    optr obj;
+
+    p.PDF_x.DWF_int = (sword) IntegerOf(c->x);
+    p.PDF_x.DWF_frac = FractionOf(c->x);
+    p.PDF_y.DWF_int = (sword) IntegerOf(c->y);
+    p.PDF_y.DWF_frac = FractionOf(c->y);
+    obj = @call gBody::MSG_GB_INSTANTIATE_GROBJ((ClassStruct *) &GStringClass);
+    gi.GOID_position = p;
+    WW(gi.GOID_width) = MakeWWFixed(10);
+    WW(gi.GOID_height) = MakeWWFixed(10);
+    @call obj::MSG_GO_INITIALIZE(&gi);
+    SetStyle(obj, C_NONE, C_NONE, 0, LE_BUTTCAP, mark, id);
+    @call obj::MSG_GSO_SET_GSTRING(0, vm);
+    @call obj::MSG_GO_NOTIFY_GROBJ_VALID();
+    WW(sd.GOASD_scale.GOSD_xScale) = scale;
+    WW(sd.GOASD_scale.GOSD_yScale) = scale;
+    sd.GOASD_scaleAnchor = HANDLE_CENTER;
+    @call obj::MSG_GO_SCALE(&sd);
+    if (angle) @call obj::MSG_GO_ROTATE(angle, HANDLE_CENTER);
+    @call obj::MSG_GO_MOVE_CENTER_ABS(&p);
+    @call gBody::MSG_GB_ADD_GROBJ_THEN_DRAW(obj, GOBAGOR_LAST | GOBAGOF_DRAW_LIST_POSITION);
+    @call obj::MSG_GO_BECOME_SELECTED(HUM_MANUAL);
+    return obj;
+}
+
+/* Dokumentdatei, zu der das Zeichenblatt gehoert */
+static VMFileHandle
+BodyFile(void)
+{
+    return (VMFileHandle) MemGetInfo(OptrToHandle(gBody), MGIT_OWNER_OR_VM_FILE_HANDLE);
+}
+
+/***********************************************************************
+ *              Objekte des Blatts durchgehen
+ ***********************************************************************
+ * Die Kinder von Blatt und Gruppe haengen in einer Kette. Der letzte
+ * Verweis zeigt auf den Vater zurueck und ist am untersten Bit des
+ * Chunk-Handles zu erkennen.
+ ***********************************************************************/
+static optr
+FirstChild(optr parent, Boolean isGroup)
+{
+    optr o;
+
+    ObjLockObjBlock(OptrToHandle(parent));
+    if (isGroup) o = ((GroupInstance *) ObjDerefGrObj(parent))->GI_drawHead.CP_firstChild;
+    else         o = ((GrObjBodyInstance *) ObjDerefVis(parent))->GBI_drawComp.CP_firstChild;
+    MemUnlock(OptrToHandle(parent));
+    return o;
+}
+
+static optr
+NextChild(optr obj)
+{
+    optr o;
+
+    ObjLockObjBlock(OptrToHandle(obj));
+    o = ((GrObjInstance *) ObjDerefGrObj(obj))->GOI_drawLink.LP_next;
+    MemUnlock(OptrToHandle(obj));
+    return ((word) OptrToChunk(o) & 1) ? NullOptr : o;
+}
+
+/***********************************************************************
+ *              Rueckgaengig
+ ***********************************************************************
+ * Alles, was ein Klick erzeugt (z.B. vier Grenzen oder eine Pflanzreihe),
+ * wird mit einem Schritt zurueckgenommen:
+ *    UndoBegin(Titel)   Schritt beginnen
+ *    MakeBegin()        ab hier merkt sich GrObj keine Einzelheiten
+ *    ... Objekte erzeugen ...
+ *    MakeEnd()          "Objekt loeschen" fuer jedes neue Objekt merken
+ *    UndoEnd()          Schritt abschliessen
+ * Neue Objekte haengen immer hinten an der Kette des Blatts; alles nach
+ * dem bisher letzten Objekt ist also neu.
+ ***********************************************************************/
+static void
+UndoBegin(optr title)
+{
+    @call process::MSG_GEN_PROCESS_UNDO_START_CHAIN(title, NullOptr);
+}
+
+static void
+UndoEnd(void)
+{
+    @call process::MSG_GEN_PROCESS_UNDO_END_CHAIN(TRUE);
+}
+
+static optr
+LastChild(void)
+{
+    optr o, last = NullOptr;
+
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) last = o;
+    return last;
+}
+
+static void
+MakeBegin(void)
+{
+    undoLast = LastChild();
+    @call process::MSG_GEN_PROCESS_UNDO_IGNORE_ACTIONS(FALSE);
+}
+
+/* Bereich der eben erzeugten Objekte in ganzen Punkten, siehe Refresh() */
+static sdword newL, newT, newR, newB;
+
+/* DWFixed-Koordinate als 16.16 */
+#define DWFtoW(d)   (((dword) (d).DWF_int << 16) | (d).DWF_frac)
+
+static void
+MakeEnd(void)
+{
+    RectDWFixed r;
+    AddUndoActionStruct au;
+    Message msg = MSG_GO_REMOVE_FROM_BODY;
+    optr o;
+
+    @call process::MSG_GEN_PROCESS_UNDO_ACCEPT_ACTIONS();
+    o = undoLast ? NextChild(undoLast) : FirstChild(gBody, FALSE);
+    newL = newT = 32000;
+    newR = newB = -32000;
+    for (; o; o = NextChild(o)) {
+        @call o::MSG_GO_GET_DWF_PARENT_BOUNDS(&r);
+        if (r.RDWF_left.DWF_int < newL) newL = r.RDWF_left.DWF_int;
+        if (r.RDWF_top.DWF_int < newT) newT = r.RDWF_top.DWF_int;
+        if (r.RDWF_right.DWF_int > newR) newR = r.RDWF_right.DWF_int;
+        if (r.RDWF_bottom.DWF_int > newB) newB = r.RDWF_bottom.DWF_int;
+        @call o::MSG_GO_GENERATE_UNDO_UNDO_CLEAR_CHAIN();   /* Freigabe */
+        memset(&au, 0, sizeof(au));
+        au.AUAS_data.UAS_dataType = UADT_FLAGS;
+        /* oberes Wort: Nachricht, die GrObj beim Zuruecknehmen schickt */
+        au.AUAS_data.UAS_appType = (dword) msg << 16;
+        au.AUAS_output = o;
+        @call process::MSG_GEN_PROCESS_UNDO_ADD_ACTION(&au);
+    }
+}
+
+/* bisherige Markierung aufheben, z.B. vor dem ersten neuen Teil. Das soll
+ * den letzten Schritt von "Rueckgaengig" nicht verdraengen. */
+static void
+Deselect(void)
+{
+    @call process::MSG_GEN_PROCESS_UNDO_IGNORE_ACTIONS(FALSE);
+    @call gBody::MSG_GB_REMOVE_ALL_GROBJS_FROM_SELECTION_LIST();
+    @call process::MSG_GEN_PROCESS_UNDO_ACCEPT_ACTIONS();
+}
+
+/***********************************************************************
+ *              Refresh
+ ***********************************************************************
+ * ZWECK:       Umgebung der zuletzt erzeugten Objekte neu zeichnen. Die
+ *              Griffe der Markierung werden invertierend gezeichnet; wird
+ *              dazwischen darunter etwas gemalt, bliebe ein Rest stehen.
+ ***********************************************************************/
+#define HANDLE_ROOM 20                  /* so weit stehen Griffe ueber */
+
+static void
+Refresh(void)
+{
+    GStateHandle gs;
+
+    if (newR < newL) return;
+    gs = @call gBody::MSG_GB_CREATE_GSTATE();
+    if (!gs) return;
+    GrInvalRect(gs, (sword) newL - HANDLE_ROOM, (sword) newT - HANDLE_ROOM,
+                (sword) newR + HANDLE_ROOM, (sword) newB + HANDLE_ROOM);
+    GrDestroyState(gs);
+    newR = newL - 1;
+}
+
+/* gehoert das Objekt zu dieser Klasse (oder einer davon abgeleiteten)? */
+static Boolean
+IsClass(optr obj, ClassStruct *class)
+{
+    return @call obj::MSG_META_IS_OBJECT_IN_CLASS(class);
+}
+
+/***********************************************************************
+ *              GetMark
+ ***********************************************************************
+ * ZWECK:       Marke eines Objekts lesen (Gehrungsgrenze der Linie).
+ * PARAMETER:   obj    Objekt
+ *              id     bekommt die Nummer zur Marke
+ *              width  bekommt die Linienstaerke
+ * RUECKGABE:   MARK_... oder eine andere Zahl (kein Garten-Objekt)
+ * VORGEHEN:    Das Objekt kennt nur eine Nummer (Token); die Attribute
+ *              selbst stehen in einer Tabelle des Attributverwalters.
+ ***********************************************************************/
+static word
+GetMark(optr obj, word *id, WWFixedAsDWord *width)
+{
+    GLineAttr *la;
+    MemHandle    bh = OptrToHandle(gBody), mh;
+    optr         goam;
+    VMFileHandle file;
+    word         token, arr, size;
+    dword        ml = 0;
+
+    token = @call obj::MSG_GO_GET_GROBJ_LINE_TOKEN();
+    if (token == CA_NULL_ELEMENT) return 0;             /* z.B. Gruppe */
+    file = BodyFile();
+    goam = ConstructOptr(bh, OptrToChunk(@GGoamTemplate));
+    ObjLockObjBlock(bh);
+    arr = ((GrObjAttributeManagerInstance *) ObjDerefGrObj(goam))->GOAMI_lineAttrArrayHandle;
+    MemUnlock(bh);
+
+    VMLock(file, arr, &mh);
+    la = ChunkArrayElementToPtr(ConstructOptr(mh, ATTR_CHUNK), token, &size);
+    ml = WW(la->LA_miter);
+    *width = WW(la->LA_width);
+    VMUnlock(mh);
+    *id = (word) ml;
+    return (word) (ml >> 16);
+}
+
+/* Marke eines Objekts oder, bei einer Gruppe, ihres ersten Teils */
+static word
+MarkOf(optr obj, word *id)
+{
+    WWFixedAsDWord width;
+
+    *id = 0;
+    if (IsClass(obj, (ClassStruct *) &GroupClass)) {
+        obj = FirstChild(obj, TRUE);
+        if (!obj) return 0;
+    }
+    return GetMark(obj, id, &width);
+}
+
+/* Mitte eines Objekts lesen bzw. setzen */
+static void
+GetCenter(optr obj, FPt *c)
+{
+    PointDWFixed p;
+
+    @call obj::MSG_GO_GET_CENTER(&p);
+    c->x = ((dword) p.PDF_x.DWF_int << 16) | p.PDF_x.DWF_frac;
+    c->y = ((dword) p.PDF_y.DWF_int << 16) | p.PDF_y.DWF_frac;
+}
+
+static void
+SetCenter(optr obj, FPt *c)
+{
+    PointDWFixed p;
+
+    p.PDF_x.DWF_int = (sword) IntegerOf(c->x);
+    p.PDF_x.DWF_frac = FractionOf(c->x);
+    p.PDF_y.DWF_int = (sword) IntegerOf(c->y);
+    p.PDF_y.DWF_frac = FractionOf(c->y);
+    @call obj::MSG_GO_MOVE_CENTER_ABS(&p);
+}
+
+/* alle Objekte mit dieser Marke markieren; RUECKGABE: Anzahl */
+static word
+SelectMarked(word mark, word mark2)
+{
+    optr o;
+    word id, m, n = 0;
+
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) {
+        m = MarkOf(o, &id);
+        if (m != mark && m != mark2) continue;
+        @call o::MSG_GO_BECOME_SELECTED(HUM_MANUAL);
+        n++;
+    }
+    return n;
+}
+
+/***********************************************************************
+ *              Reihenfolge auf dem Blatt
+ ***********************************************************************
+ * Von hinten nach vorn: Flaechen und Wege - Schatten - Linien, Gebaeude,
+ * eigene GeoDraw-Formen - Pflanzen und Ausstattung - Texte und Masse.
+ * Diese Umordnung soll "Rueckgaengig" nicht belasten.
+ ***********************************************************************/
+#define LY_AREA     1
+#define LY_SHADOW   2
+#define LY_BUILT    3
+#define LY_PLANT    4
+#define LY_TEXT     5
+
+static word
+LayerOf(word mark)
+{
+    switch (mark) {
+        case MARK_AREA:   return LY_AREA;
+        case MARK_SHADOW: return LY_SHADOW;
+        case MARK_SYMBOL: return LY_PLANT;
+        case MARK_LABEL: case MARK_DIM: case MARK_LEVEL:
+        case MARK_FRAME: case MARK_LEGEND:
+            return LY_TEXT;
+    }
+    return LY_BUILT;
+}
+
+/***********************************************************************
+ *              SinkNew
+ ***********************************************************************
+ * ZWECK:       Die eben (zwischen MakeBegin und MakeEnd) erzeugten Objekte
+ *              liegen ganz vorn. Sie hinter alles schieben, was zu einer
+ *              hoeheren Ebene gehoert.
+ * PARAMETER:   layer  Ebene der neuen Objekte LY_...
+ * VORGEHEN:    Nur die neuen Objekte bewegen sich; so muss nicht nach
+ *              jedem Zug der ganze Garten neu gezeichnet werden.
+ ***********************************************************************/
+#define MAXNEW      90
+
+static void
+SinkNew(word layer)
+{
+    static optr made[MAXNEW];
+    optr o;
+    word id, pos = 0, n = 0, i;
+
+    if (!undoLast) return;                      /* das Blatt war leer */
+    /* erstes aelteres Objekt, das davor gehoert */
+    for (o = FirstChild(gBody, FALSE); ; o = NextChild(o), pos++) {
+        if (LayerOf(MarkOf(o, &id)) > layer) break;
+        if (o == undoLast) return;              /* keins: alles bleibt */
+    }
+    for (o = NextChild(undoLast); o && n < MAXNEW; o = NextChild(o))
+        if (LayerOf(MarkOf(o, &id)) <= layer) made[n++] = o;
+
+    @call process::MSG_GEN_PROCESS_UNDO_IGNORE_ACTIONS(FALSE);
+    @call gBody::MSG_GB_REMOVE_ALL_GROBJS_FROM_SELECTION_LIST();
+    for (i = 0; i < n; i++, pos++) {
+        o = made[i];
+        @call gBody::MSG_GB_CHANGE_GROBJ_DEPTH(o, pos | GOBAGOF_DRAW_LIST_POSITION);
+    }
+    @call process::MSG_GEN_PROCESS_UNDO_ACCEPT_ACTIONS();
+}
+
+/* das Markierte ganz nach hinten (gefuellte Grundflaeche) */
+static void
+LowerSelected(void)
+{
+    @call process::MSG_GEN_PROCESS_UNDO_IGNORE_ACTIONS(FALSE);
+    @call gBody::MSG_GB_PUSH_SELECTED_GROBJS_TO_BACK();
+    @call process::MSG_GEN_PROCESS_UNDO_ACCEPT_ACTIONS();
+}
+
+/***********************************************************************
+ *              ObjCorners
+ ***********************************************************************
+ * ZWECK:       Wo liegt ein Objekt wirklich, auch nachdem es gedreht oder
+ *              vergroessert wurde?
+ * PARAMETER:   q   bekommt die vier Ecken auf dem Blatt: links oben,
+ *                  rechts oben, rechts unten, links unten (vor dem Drehen)
+ * VORGEHEN:    Ein Objekt reicht in seinen eigenen Koordinaten von
+ *              (-w/2, -h/2) bis (w/2, h/2); Matrix und Mitte bringen es
+ *              auf das Blatt.
+ ***********************************************************************/
+static void
+ObjCorners(optr o, FPt q[4])
+{
+    ObjectTransform t;
+    GrObjInstance  *gi;
+    WWFixedAsDWord ax, ay, bx, by, cx, cy;
+
+    ObjLockObjBlock(OptrToHandle(o));
+    gi = ObjDerefGrObj(o);
+    t = *(ObjectTransform *) LMemDeref(ConstructOptr(OptrToHandle(o),
+                                                     gi->GOI_normalTransform));
+    MemUnlock(OptrToHandle(o));
+
+    /* halbe Breite und halbe Hoehe als Vektoren auf dem Blatt */
+    ax = GrMulWWFixed((sdword) WW(t.OT_width) / 2, WW(t.OT_transform.GTM_e11));
+    ay = GrMulWWFixed((sdword) WW(t.OT_width) / 2, WW(t.OT_transform.GTM_e12));
+    bx = GrMulWWFixed((sdword) WW(t.OT_height) / 2, WW(t.OT_transform.GTM_e21));
+    by = GrMulWWFixed((sdword) WW(t.OT_height) / 2, WW(t.OT_transform.GTM_e22));
+    cx = ((dword) t.OT_center.PDF_x.DWF_int << 16) | t.OT_center.PDF_x.DWF_frac;
+    cy = ((dword) t.OT_center.PDF_y.DWF_int << 16) | t.OT_center.PDF_y.DWF_frac;
+    q[0].x = cx - ax - bx;  q[0].y = cy - ay - by;
+    q[1].x = cx + ax - bx;  q[1].y = cy + ay - by;
+    q[2].x = cx + ax + bx;  q[2].y = cy + ay + by;
+    q[3].x = cx - ax + bx;  q[3].y = cy - ay + by;
+}
+
+/* Breite und Tiefe aus den Ecken, in Punkten */
+static void
+CornerSize(FPt q[4], WWFixedAsDWord *w, WWFixedAsDWord *h)
+{
+    *w = Hypot(q[1].x - q[0].x, q[1].y - q[0].y);
+    *h = Hypot(q[3].x - q[0].x, q[3].y - q[0].y);
+}
+
+/***********************************************************************
+ *              CollectWalls
+ ***********************************************************************
+ * ZWECK:       Alle Linien des Blatts nach walls[] holen, damit Fangen,
+ *              Fuellen und Tore schnell gehen. Danach folgen die Kanten
+ *              der Gebaeude und der rechteckigen Flaechen; sie dienen nur
+ *              zum Fangen. Was der Benutzer zu einer Gruppe verbunden
+ *              hat, zaehlt nicht.
+ ***********************************************************************/
+static void _near
+KeepWall(FPt *a, FPt *b, word kind, WWFixedAsDWord th)
+{
+    Wall *w = &walls[nWalls];
+
+    if (nWalls >= MAXWALL) return;
+    w->kind = kind;
+    w->a = *a;
+    w->b = *b;
+    w->th = th;
+    w->len = Hypot(b->x - a->x, b->y - a->y);
+    if (w->len < 0x8000) return;                        /* unter 1/2 Punkt */
+    w->u.x = GrSDivWWFixed(b->x - a->x, w->len);
+    w->u.y = GrSDivWWFixed(b->y - a->y, w->len);
+    nWalls++;
+}
+
+static void
+CollectWalls(void)
+{
+    FPt  q[4];
+    optr o;
+    word id, m, i, pass;
+    WWFixedAsDWord width;
+
+    nWalls = 0;
+    for (pass = 0; pass < 2; pass++) {
+        for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) {
+            m = GetMark(o, &id, &width);
+            if (pass == 0) {
+                if (m != MARK_LINE) continue;
+                ObjCorners(o, q);
+                /* eine Linie laeuft von Ecke 0 nach Ecke 2 */
+                KeepWall(&q[0], &q[2], id, width);
+            } else if (m == MARK_HOUSE || (m == MARK_AREA && (id & AREA_FULL) > 4088)) {
+                ObjCorners(o, q);
+                for (i = 0; i < 4; i++)
+                    KeepWall(&q[i], &q[(i + 1) & 3], (m == MARK_HOUSE) ? WK_HOUSE : WK_AREA, 0);
+            }
+        }
+    }
+}
+
+#pragma code_seg()

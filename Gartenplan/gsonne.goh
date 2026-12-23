@@ -1,0 +1,331 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  DATEI:     gsonne.goh  -  Sonnenstand und Schatten
+ *
+ *  Wohin faellt der Schatten von Haus, Hecke und Apfelbaum am 21. eines
+ *  Monats zu einer bestimmten Uhrzeit? Gerechnet wird mit
+ *
+ *      hoch  = sin(Breite) sin(Dekl) + cos(Breite) cos(Dekl) cos(Std)
+ *      ost   = -cos(Dekl) sin(Std)
+ *      nord  = cos(Breite) sin(Dekl) - sin(Breite) cos(Dekl) cos(Std)
+ *
+ *  (Einheitsvektor zur Sonne; Dekl = Deklination, Std = Stundenwinkel,
+ *  15 Grad je Stunde, mittags 0). Ein Punkt in der Hoehe H wirft seinen
+ *  Schatten um -H * (ost, nord) / hoch neben sich.
+ *
+ *  VEREINFACHUNGEN: ebenes Gelaende; Gebaeude sind Quader mit der Hoehe aus
+ *  houseTab, Baeume haben die uebliche Hoehe aus dem Katalog. Die Uhrzeit
+ *  gilt fuer 15 Grad oestlicher Laenge (Goerlitz); im Westen Deutschlands
+ *  steht die Sonne bis zu einer halben Stunde spaeter dort.
+ *
+ *  SPDX-License-Identifier: Apache-2.0
+ *  2026 (c) Johannes Moeller, Syhra
+ *
+ ***********************************************************************/
+
+#pragma code_seg("SunCode")
+
+/* Deklination der Sonne am 21. jedes Monats in 1/10 Grad */
+static const sword sunDecl[12] = {
+    -199, -106, 2, 118, 201, 234, 205, 122, 8, -106, -199, -234
+};
+
+static WWFixedAsDWord sunUp, sunEast, sunNorth;     /* Richtung zur Sonne */
+
+/* Sinus und Cosinus auch fuer negative Winkel */
+static WWFixedAsDWord _near
+Sin(sdword a)
+{
+    if (a < 0) a += MakeWWFixed(360);
+    return GrQuickSine(a);
+}
+
+static WWFixedAsDWord _near
+Cos(sdword a)
+{
+    return GrQuickCosine((a < 0) ? -a : a);
+}
+
+/***********************************************************************
+ *              SunPosition
+ ***********************************************************************
+ * PARAMETER:   month  1 bis 12
+ *              time   Uhrzeit in Minuten (MEZ, April bis Oktober MESZ)
+ *              lat    geografische Breite in Grad
+ * RUECKGABE:   FALSE, wenn die Sonne tiefer als 5 Grad steht
+ ***********************************************************************/
+static Boolean
+SunPosition(word month, word time, word lat)
+{
+    sdword dec = MakeWWFixed(sunDecl[month - 1]) / 10, h;
+    WWFixedAsDWord sl = Sin(MakeWWFixed(lat)), cl = Cos(MakeWWFixed(lat));
+    WWFixedAsDWord sd = Sin(dec), cd = Cos(dec), ch;
+
+    h = (sdword) time - 720;                    /* Minuten nach Mittag */
+    if (month >= 4 && month <= 10) h -= 60;     /* Sommerzeit */
+    h = h * (MakeWWFixed(1) / 4);               /* 4 Minuten = 1 Grad */
+    ch = Cos(h);
+    sunUp = GrMulWWFixed(sl, sd) + GrMulWWFixed(GrMulWWFixed(cl, cd), ch);
+    sunEast = -(sdword) GrMulWWFixed(cd, Sin(h));
+    sunNorth = GrMulWWFixed(cl, sd) - GrMulWWFixed(GrMulWWFixed(sl, cd), ch);
+    return (sdword) sunUp > 0x1650;             /* sin 5 Grad */
+}
+
+/***********************************************************************
+ *              Umrisse der Schatten
+ ***********************************************************************
+ * Ein Schatten ist die konvexe Huelle aus dem Grundriss und dem
+ * verschobenen Grundriss. HullAdd() sammelt die Punkte, HullFill() legt
+ * die Huelle darum, HatchRing() schraffiert sie.
+ *
+ * Warum Schraffur und kein 50-%-Raster (SDM_50)? Der PDF-Treiber loest
+ * Raster in einzelne Bildpunkte auf; ein Plan wurde so 50 MB gross. Alle
+ * Linien liegen auf demselben Raster x + y = Vielfaches von HATCH, darum
+ * werden ueberlappende Schatten nicht dunkler.
+ ***********************************************************************/
+#define MAXHULL     28
+
+static Point hull[MAXHULL], ring[MAXHULL + 1];
+static word  nHull;
+static FPt   shMid;                     /* Blattmitte = Ursprung */
+static sword shL, shT, shR, shB;        /* Umriss aller Schatten */
+static word  nShadow;
+
+static void _near
+HullAdd(FPt *p, FPt *d, WWFixedAsDWord part)
+{
+    sdword x = ((sdword) (p->x + GrMulWWFixed(d->x, part) - shMid.x)) >> 12;
+    sdword y = ((sdword) (p->y + GrMulWWFixed(d->y, part) - shMid.y)) >> 12;
+
+    if (nHull >= MAXHULL) return;
+    if (x > 32000) x = 32000;                   /* sehr lange Schatten kappen */
+    if (x < -32000) x = -32000;
+    if (y > 32000) y = 32000;
+    if (y < -32000) y = -32000;
+    hull[nHull].P_x = (sword) x;
+    hull[nHull++].P_y = (sword) y;
+}
+
+#define HATCH       (3 * UN_PER_PT)     /* Abstand der Schraffur */
+
+/* konvexen Umriss ring[] mit n Ecken unter 45 Grad schraffieren */
+static void _near
+HatchRing(GStateHandle gs, word n)
+{
+    sdword c, lo = 0x7fffffff, hi = -0x7fffffff, f1, f2;
+    sword  x[2];
+    word   i, j, k;
+
+    for (i = 0; i < n; i++) {
+        c = (sdword) ring[i].P_x + ring[i].P_y;
+        if (c < lo) lo = c;
+        if (c > hi) hi = c;
+    }
+    /* erste Linie des gemeinsamen Rasters hinter lo */
+    for (c = (lo + 0x20000L) / HATCH * HATCH - 0x20000L / HATCH * HATCH; c < hi; c += HATCH) {
+        k = 0;
+        for (i = 0, j = n - 1; i < n && k < 2; j = i++) {
+            f1 = (sdword) ring[i].P_x + ring[i].P_y - c;
+            f2 = (sdword) ring[j].P_x + ring[j].P_y - c;
+            if ((f1 > 0) == (f2 > 0)) continue;
+            /* Schnittpunkt; durch 4, damit das Produkt in 32 Bit passt */
+            x[k] = ring[i].P_x;
+            if ((f1 - f2) / 4)
+                x[k] += (sword) (((sdword) ring[j].P_x - ring[i].P_x) * (f1 / 4) / ((f1 - f2) / 4));
+            k++;
+        }
+        if (k < 2) continue;
+        GrDrawLine(gs, x[0], (sword) (c - x[0]), x[1], (sword) (c - x[1]));
+        for (k = 0; k < 2; k++) {
+            if (x[k] < shL) shL = x[k];
+            if (x[k] > shR) shR = x[k];
+            f1 = c - x[k];
+            if (f1 < shT) shT = (sword) f1;
+            if (f1 > shB) shB = (sword) f1;
+        }
+    }
+}
+
+/* Huelle durch "Einwickeln": vom linkesten Punkt aus immer zu dem Punkt,
+ * neben dem alle anderen auf derselben Seite liegen */
+static void _near
+HullFill(GStateHandle gs)
+{
+    word i, start = 0, cur, next, n = 0;
+    sdword cr;
+
+    if (nHull < 3) return;
+    for (i = 1; i < nHull; i++) if (hull[i].P_x < hull[start].P_x) start = i;
+    cur = start;
+    do {
+        ring[n++] = hull[cur];
+        next = cur ? 0 : 1;
+        for (i = 0; i < nHull; i++) {
+            if (i == cur || i == next) continue;
+            /* doppelte Punkte ueberspringen */
+            if (hull[next].P_x == hull[cur].P_x && hull[next].P_y == hull[cur].P_y) {
+                next = i;
+                continue;
+            }
+            /* durch 4, damit das Produkt in 32 Bit passt */
+            cr = (((sdword) hull[next].P_x - hull[cur].P_x) >> 2) *
+                 (((sdword) hull[i].P_y - hull[cur].P_y) >> 2) -
+                 (((sdword) hull[next].P_y - hull[cur].P_y) >> 2) *
+                 (((sdword) hull[i].P_x - hull[cur].P_x) >> 2);
+            if (cr < 0) next = i;
+        }
+        cur = next;
+    } while ((hull[cur].P_x != hull[start].P_x || hull[cur].P_y != hull[start].P_y) &&
+             n < MAXHULL);
+    if (n < 3) return;
+    HatchRing(gs, n);
+    nShadow++;
+}
+
+/* Kreis mit 12 Ecken zur Huelle geben: Mitte c, um part * d verschoben */
+static void _near
+HullCircle(FPt *c, WWFixedAsDWord r, FPt *d, WWFixedAsDWord part)
+{
+    FPt  q;
+    word i;
+
+    for (i = 0; i < 12; i++) {
+        q.x = c->x + GrMulWWFixed(r, GrQuickCosine(MakeWWFixed(30) * i));
+        q.y = c->y + GrMulWWFixed(r, GrQuickSine(MakeWWFixed(30) * i));
+        HullAdd(&q, d, part);
+    }
+}
+
+/***********************************************************************
+ *              MakeShadows
+ ***********************************************************************
+ * ZWECK:       Alle Schatten neu zeichnen, als ein Objekt zwischen den
+ *              Flaechen und allem, was darauf steht.
+ * PARAMETER:   north  Nordrichtung auf dem Blatt, Grad im Uhrzeigersinn
+ *                     von oben
+ * RUECKGABE:   Anzahl der Schatten
+ * HINWEIS:     SunPosition() muss vorher gelaufen sein.
+ ***********************************************************************/
+static word
+MakeShadows(word north)
+{
+    GStateHandle  gs;
+    VMBlockHandle vm;
+    FPt    q[4], d, c, u, per;
+    WWFixedAsDWord w, h, width, s, co, len;
+    word   id, m, dm, i;
+    optr   o;
+    Boolean any = FALSE;
+
+    /* Schattenlaenge je Meter Hoehe, als Vektor auf dem Blatt in Metern.
+     * Nach Osten = rechts, nach Norden = oben, dann um north gedreht */
+    c.x = -(sdword) GrSDivWWFixed(sunEast, sunUp);
+    c.y = GrSDivWWFixed(sunNorth, sunUp);
+    s = GrQuickSine(MakeWWFixed(north));
+    co = GrQuickCosine(MakeWWFixed(north));
+    per.x = GrMulWWFixed(c.x, co) - GrMulWWFixed(c.y, s);
+    per.y = GrMulWWFixed(c.x, s) + GrMulWWFixed(c.y, co);
+
+    ObjLockObjBlock(OptrToHandle(gBody));
+    {
+        GBodyInstance *bi = ObjDerefVis(gBody);
+
+        shMid.x = MakeWWFixed((word) bi->GBI_bounds.RD_right) / 2;
+        shMid.y = MakeWWFixed((word) bi->GBI_bounds.RD_bottom) / 2;
+    }
+    MemUnlock(OptrToHandle(gBody));
+    shL = shT = 32767;
+    shR = shB = -32767;
+    nShadow = 0;
+
+    UndoBegin(@UndoShadow);
+    Deselect();
+    if (SelectMarked(MARK_SHADOW, MARK_SHADOW)) {
+        @call gBody::MSG_GB_DELETE_SELECTED_GROBJS();
+        any = TRUE;
+    }
+    gs = GrCreateGString(BodyFile(), GST_VMEM, &vm);
+    GsReset(gs);
+    LineColor(gs, C_SHADE);
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) {
+        m = MarkOf(o, &id);
+        dm = 0;
+        if (m == MARK_HOUSE && id < NHOUSES) dm = houseTab[id].dm;
+        else if (m == MARK_SYMBOL && id < NSYM) dm = syms[id].dm;
+        else if (m == MARK_LINE && id < NLINES) dm = lineTab[id].dm;
+        if (!dm) continue;
+        ObjCorners(o, q);
+        nHull = 0;
+        if (m == MARK_LINE) {
+            /* Rechteck um die Mittellinie von Ecke 0 nach Ecke 2 */
+            GetMark(o, &id, &width);
+            c = q[0];
+            if (!Direction(&c, &q[2], &u, &len)) continue;
+            d.x = -(sdword) u.y;                /* quer dazu */
+            d.y = u.x;
+            Along(&q[1], &q[2], &d, width / 2);
+            Along(&q[2], &q[2], &d, -(sdword) (width / 2));
+            Along(&q[0], &c, &d, width / 2);
+            Along(&q[3], &c, &d, -(sdword) (width / 2));
+        }
+        CornerSize(q, &w, &h);
+        if (m == MARK_SYMBOL && id < N_PLANT && syms[id].w) {
+            /* kleinere Pflanze als ueblich: auch niedriger */
+            len = PtFromMm((sdword) syms[id].w * 10);
+            if (w < len) dm = (word) ((dword) dm * (w >> 8) / (len >> 8)) + 1;
+        }
+        len = PtFromMm((sdword) dm * 100);
+        d.x = GrMulWWFixed(per.x, len);
+        d.y = GrMulWWFixed(per.y, len);
+        if (m == MARK_SYMBOL && id < N_PLANT && syms[id].w == syms[id].h) {
+            Middle(&c, &q[0], &q[2]);
+            w = (w + h) / 4;                    /* Kronenradius */
+            if (syms[id].cat == 2) {            /* Nadelbaum: Kegel */
+                HullCircle(&c, w, &d, 0x1000);
+                HullAdd(&c, &d, 0x10000);
+            } else if (dm <= 30) {              /* Strauch: vom Boden an */
+                HullCircle(&c, w, &d, 0x1000);
+                HullCircle(&c, w / 4 * 3, &d, 0xd000);
+            } else {                            /* Baum: Krone ueber Stamm */
+                HullCircle(&c, w, &d, 0x7000);
+                HullCircle(&c, w / 3 * 2, &d, 0xe000);
+            }
+        } else {
+            for (i = 0; i < 4; i++) {
+                HullAdd(&q[i], &d, 0);
+                HullAdd(&q[i], &d, 0x10000);
+            }
+        }
+        HullFill(gs);
+    }
+    GrEndGString(gs);
+    if (nShadow && shR > shL) {
+        GrDestroyGString(gs, 0, GSKT_LEAVE_DATA);
+        MakeBegin();
+        c.x = shMid.x + (((sdword) shL + shR) << 11);   /* Mitte, 1/16 -> 16.16 */
+        c.y = shMid.y + (((sdword) shT + shB) << 11);
+        AddGString(vm, &c, MakeWWFixed(1) / UN_PER_PT, 0, MARK_SHADOW, 0);
+        MakeEnd();
+        SinkNew(LY_SHADOW);
+    } else {
+        GrDestroyGString(gs, 0, GSKT_KILL_DATA);
+    }
+    UndoEnd();
+    Deselect();
+    if (nShadow || any) @call gBody::MSG_GB_INVALIDATE();
+    return nShadow;
+}
+
+/* Schatten entfernen */
+static void
+ClearShadows(void)
+{
+    UndoBegin(@UndoShadow);
+    Deselect();
+    if (SelectMarked(MARK_SHADOW, MARK_SHADOW))
+        @call gBody::MSG_GB_DELETE_SELECTED_GROBJS();
+    UndoEnd();
+}
+
+#pragma code_seg()

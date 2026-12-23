@@ -1,0 +1,569 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  DATEI:     gframe.goh  -  Plankopf, Legende, Nordpfeil, Massstab
+ *
+ *  Der Plankopf besteht aus gewoehnlichen Rechtecken und Texten mit der
+ *  Marke MARK_FRAME, die Legende aus Mustern und Texten mit MARK_LEGEND.
+ *  Alles laesst sich mit den GeoDraw-Werkzeugen aendern; "Plan
+ *  einrichten" und "Legende aktualisieren" bauen es neu auf.
+ *
+ *  SPDX-License-Identifier: Apache-2.0
+ *  2026 (c) Johannes Moeller, Syhra
+ *
+ ***********************************************************************/
+
+#pragma code_seg("FrameCode")
+
+/* Blattformate in Punkten, Reihenfolge wie in GPFFormat */
+static const word paper[4][2] = {
+    { 1191, 842 }, { 842, 1191 }, { 842, 595 }, { 595, 842 }
+};
+
+#define FR_M        20                  /* Abstand vom Blattrand: 7 mm */
+
+/* ein Rechteck in ganzen Punkten */
+typedef struct { sword l, t, r, b; } Box;
+
+/* Aufteilung des Blatts */
+typedef struct {
+    word font;                          /* Schriftgroesse */
+    Box  draw, leg, head, data;         /* Zeichnung, Legende, Titel, Angaben */
+} Layout;
+
+/***********************************************************************
+ *              MakeLayout
+ ***********************************************************************
+ * ZWECK:       Blatt aufteilen: unten Titel und Planangaben, die Legende
+ *              im Querformat rechts, im Hochformat ueber dem Titel.
+ * PARAMETER:   w, h  Blattgroesse in Punkten
+ *              fo    FO_... : was auf das Blatt soll
+ *              y     bekommt die Aufteilung
+ ***********************************************************************/
+static void
+MakeLayout(word w, word h, word fo, Layout *y)
+{
+    Boolean big = ((w < h) ? w : h) > 700;      /* DIN A3 oder groesser */
+
+    y->font = big ? 12 : 9;
+    y->draw.l = y->head.l = y->data.l = y->leg.l = FR_M;
+    y->draw.r = y->head.r = y->data.r = y->leg.r = w - FR_M;
+    y->draw.t = y->leg.t = FR_M;
+    y->data.b = h - FR_M;
+    y->data.t = y->data.b - (big ? 32 : 26);
+    y->head.b = y->data.t;
+    y->head.t = y->head.b - (big ? 36 : 26);
+    y->draw.b = y->leg.b = y->head.t;
+    if (!(fo & FO_LEGEND)) return;
+    if (w > h) y->draw.r = y->leg.l = w - FR_M - (big ? 200 : 160);
+    else       y->draw.b = y->leg.t = y->head.t - (big ? 170 : 150);
+}
+
+/* Blattgroesse und Rahmenschalter des aktiven Plans */
+static word
+ReadFrame(word *w, word *h)
+{
+    GBodyInstance *bi;
+    word fo;
+
+    ObjLockObjBlock(OptrToHandle(gBody));
+    bi = ObjDerefVis(gBody);
+    *w = (word) bi->GBI_bounds.RD_right;
+    *h = (word) bi->GBI_bounds.RD_bottom;
+    fo = bi->GBI_frame;
+    MemUnlock(OptrToHandle(gBody));
+    return fo;
+}
+
+static void
+StoreFrame(word fo)
+{
+    ObjLockObjBlock(OptrToHandle(gBody));
+    ((GBodyInstance *) ObjDerefVis(gBody))->GBI_frame = fo;
+    ObjMarkDirty(gBody);
+    MemUnlock(OptrToHandle(gBody));
+}
+
+/* Nordrichtung des aktiven Plans */
+static word
+ReadNorth(void)
+{
+    word n;
+
+    ObjLockObjBlock(OptrToHandle(gBody));
+    n = ((GBodyInstance *) ObjDerefVis(gBody))->GBI_north;
+    MemUnlock(OptrToHandle(gBody));
+    return n % 360;
+}
+
+static void
+StoreNorth(word n)
+{
+    ObjLockObjBlock(OptrToHandle(gBody));
+    ((GBodyInstance *) ObjDerefVis(gBody))->GBI_north = n % 360;
+    ObjMarkDirty(gBody);
+    MemUnlock(OptrToHandle(gBody));
+}
+
+/***********************************************************************
+ *              Planangaben
+ ***********************************************************************/
+
+/* Breite der sechs Felder in Prozent */
+static const byte dataW[FR_NDATA] = { 28, 22, 12, 18, 11, 9 };
+
+/* Textobjekt des Plankopfs mit dieser Nummer suchen */
+static optr
+FindFrame(word fid)
+{
+    optr o;
+    word id;
+
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o))
+        if (MarkOf(o, &id) == MARK_FRAME && id == fid) return o;
+    return NullOptr;
+}
+
+/* Text eines Felds lesen; "" wenn es das Feld nicht gibt */
+static void
+ReadFrameText(word fid, char *buf, word max)
+{
+    optr o = FindFrame(fid), ward;
+
+    *buf = 0;
+    if (!o) return;
+    ward = @call o::MSG_GOVG_GET_VIS_WARD_OD();
+    if (@call ward::MSG_VIS_TEXT_GET_TEXT_SIZE() >= max) return;
+    @call ward::MSG_VIS_TEXT_GET_ALL_PTR(buf);
+    if (!strcmp(buf, EMPTY_FIELD)) *buf = 0;
+}
+
+/* Massstab als Text: "1:100" */
+static void
+ScaleText(char *buf)
+{
+    PutN(PutS(buf, "1:"), gScale, 1);
+}
+
+static void
+AddData(Layout *y, char data[FR_NDATA][FIELD_LEN])
+{
+    char  buf[40];
+    word  i, w, total = y->data.r - y->data.l, half = (y->data.b - y->data.t) / 2;
+    sword x = y->data.l;
+
+    for (i = 0; i < FR_NDATA; i++) {
+        w = (i == FR_NDATA - 1) ? (word) (y->data.r - x) : (word) ((dword) total * dataW[i] / 100);
+        AddBox(x, y->data.t, x + w, y->data.b, C_WHT, C_BLK, 0x8000, MARK_FRAME, FR_LINE);
+        PutField(buf, @StrData, i);
+        AddLabel(x + 2, y->data.t + 1, w - 4, half, buf, 8, 0, C_DARK, MARK_FRAME, FR_LINE);
+        AddLabel(x + 2, y->data.t + half - 1, w - 4, half + 1, data[i][0] ? data[i] : EMPTY_FIELD,
+                 y->font, LB_BOLD, C_BLK, MARK_FRAME, FR_DATA + i);
+        x += w;
+    }
+}
+
+/***********************************************************************
+ *              ScanPlan
+ ***********************************************************************
+ * ZWECK:       Zaehlen und messen, was auf dem Plan vorkommt.
+ * VORGEHEN:    Liegt eine Flaeche oder ein Gebaeude auf einer groesseren
+ *              Flaeche, wird es dort abgezogen: Rasen unter der Terrasse
+ *              zaehlt nicht. "Liegt auf" heisst: das umschliessende Rechteck
+ *              passt bis auf NEST_TOL Punkte hinein. Ein Weg, der eine
+ *              Terrasse nur beruehrt, zaehlt so zum Rasen darunter. Bei
+ *              teilweiser Ueberdeckung ist das eine Naeherung.
+ ***********************************************************************/
+static word   used[NSYM];               /* Stueckzahl je Katalognummer */
+static word   areaN[NAREAS + 1], houseN[NHOUSES], gateN[4];
+static dword  areaSum[NAREAS + 1];      /* cm2 */
+static dword  houseSum[NHOUSES];        /* cm2 */
+static sdword lineSum[NLINES], pipeSum[NPIPES];         /* mm */
+
+#define MAXNEST     80
+#define NEST_TOL    10
+static struct {
+    sword l, t, r, b;                   /* umschliessendes Rechteck */
+    dword cm2, net;                     /* ganze und sichtbare Flaeche */
+    word  kind;                         /* AK_..., NAREAS = Gebaeude */
+} nest[MAXNEST];
+
+static void _near
+Nest(optr o, word kind, dword cm2, word *n)
+{
+    RectDWFixed r;
+    word  i, k;
+
+    if (*n >= MAXNEST) {                        /* sehr viele: ganz zaehlen */
+        areaSum[kind] += cm2;
+        return;
+    }
+    @call o::MSG_GO_GET_DWF_PARENT_BOUNDS(&r);
+    nest[*n].l = (sword) r.RDWF_left.DWF_int;
+    nest[*n].t = (sword) r.RDWF_top.DWF_int;
+    nest[*n].r = (sword) r.RDWF_right.DWF_int;
+    nest[*n].b = (sword) r.RDWF_bottom.DWF_int;
+    nest[*n].cm2 = nest[*n].net = cm2;
+    nest[*n].kind = kind;
+    k = (*n)++;
+    for (i = k; i-- > 0; ) {                    /* von oben nach unten suchen */
+        if (nest[i].cm2 <= cm2 || nest[i].kind == NAREAS) continue;
+        if (nest[k].l < nest[i].l - NEST_TOL || nest[k].r > nest[i].r + NEST_TOL ||
+            nest[k].t < nest[i].t - NEST_TOL || nest[k].b > nest[i].b + NEST_TOL) continue;
+        nest[i].net = (nest[i].net > cm2) ? nest[i].net - cm2 : 0;
+        break;
+    }
+}
+
+static void
+ScanPlan(void)
+{
+    WWFixedAsDWord w, h;
+    FPt  q[4];
+    optr o;
+    word id, m, n = 0, i;
+    dword a;
+
+    memset(used, 0, sizeof(used));
+    memset(areaN, 0, sizeof(areaN));
+    memset(areaSum, 0, sizeof(areaSum));
+    memset(houseN, 0, sizeof(houseN));
+    memset(houseSum, 0, sizeof(houseSum));
+    memset(gateN, 0, sizeof(gateN));
+    memset(lineSum, 0, sizeof(lineSum));
+    memset(pipeSum, 0, sizeof(pipeSum));
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o)) {
+        m = MarkOf(o, &id);
+        switch (m) {
+            case MARK_SYMBOL:
+                if (id < NSYM) used[id]++;
+                break;
+            case MARK_AREA:
+                if (AREA_KIND(id) >= NAREAS) break;
+                areaN[AREA_KIND(id)]++;
+                Nest(o, AREA_KIND(id), AreaCm2(o, id), &n);
+                break;
+            case MARK_HOUSE:
+                if (id >= NHOUSES) break;
+                a = BoxCm2(o);
+                houseN[id]++;
+                houseSum[id] += a;
+                Nest(o, NAREAS, a, &n);
+                break;
+            case MARK_GATE:
+                if (id < 4) gateN[id]++;
+                break;
+            case MARK_LINE:
+            case MARK_PIPE:
+                ObjCorners(o, q);
+                w = Hypot(q[2].x - q[0].x, q[2].y - q[0].y);
+                h = MmFromPt(w);
+                if (m == MARK_LINE && id < NLINES) lineSum[id] += h;
+                if (m == MARK_PIPE && id < NPIPES) pipeSum[id] += h;
+                break;
+        }
+    }
+    for (i = 0; i < n; i++) areaSum[nest[i].kind] += nest[i].net;
+}
+
+/***********************************************************************
+ *              AddLegend
+ ***********************************************************************
+ * ZWECK:       Legende neu aufbauen: jede Flaeche mit Quadratmetern, jede
+ *              Linienart und jede Pflanze mit Stueckzahl, die auf dem Plan
+ *              vorkommt.
+ * PARAMETER:   b, y  Feld und Aufteilung
+ * RUECKGABE:   FALSE, wenn nicht alles hineinpasste
+ * HINWEIS:     ScanPlan() muss vorher gelaufen sein.
+ ***********************************************************************/
+#define MAXLEG      64
+#define LG_HOUSE    100                 /* Eintraege: Flaeche 0.., Haus 100.., */
+#define LG_LINE     200                 /* Linie 200.., Leitung 300.., */
+#define LG_PIPE     300                 /* Katalog 400.. */
+#define LG_SYM      400
+
+static Boolean
+AddLegend(Box *b, Layout *y)
+{
+    static const FPt ux = { 0x10000, 0 };
+    static word list[MAXLEG];
+    char  buf[80], *s;
+    word  n = 0, i, k, cols, rows, cw, bar = y->font + 7, rh = y->font + 7, id;
+    sword x, t;
+    WWFixedAsDWord w, h;
+    LineDef ld;
+    FPt   c, p, q;
+    Boolean fits = TRUE;
+
+#define PUT(v)  if (n < MAXLEG) list[n++] = (v); else fits = FALSE
+    for (i = 0; i < NAREAS; i++)  if (areaN[i])   { PUT(i); }
+    for (i = 0; i < NHOUSES; i++) if (houseN[i])  { PUT(LG_HOUSE + i); }
+    for (i = 0; i < NLINES; i++)  if (lineSum[i]) { PUT(LG_LINE + i); }
+    for (i = 0; i < NPIPES; i++)  if (pipeSum[i]) { PUT(LG_PIPE + i); }
+    for (i = 0; i < NSYM; i++)
+        if (used[i] && i != SYM_NORTH) { PUT(LG_SYM + i); }
+#undef PUT
+
+    AddBox(b->l, b->t, b->r, b->b, C_WHT, C_BLK, 0x8000, MARK_LEGEND, 0);
+    PutField(buf, @StrFrame, 0);
+    AddLabel(b->l + 6, b->t + 3, b->r - b->l - 12, bar, buf, y->font + 1, LB_BOLD, C_BLK,
+             MARK_LEGEND, 0);
+
+    rows = (b->b - b->t - bar - 8) / rh;
+    cols = (b->r - b->l) / (y->font > 10 ? 190 : 150);
+    if (cols < 1) cols = 1;
+    if (n > rows * cols) {
+        n = rows * cols;
+        fits = FALSE;
+    }
+    cw = (b->r - b->l - 8) / cols;
+    for (i = 0; i < n; i++) {
+        id = list[i];
+        x = b->l + 6 + (i / rows) * cw;
+        t = b->t + bar + 6 + (i % rows) * rh;
+        /* Muster: 26 Punkt breit, 2 Punkt Abstand nach oben und unten */
+        c.x = MakeWWFixed(x + 13);
+        c.y = MakeWWFixed(t) + MakeWWFixed(rh) / 2;
+        h = MakeWWFixed(rh - 4);
+        buf[0] = 0;
+        if (id >= LG_SYM) {
+            k = id - LG_SYM;
+            w = MakeWWFixed(24);
+            if (syms[k].w > syms[k].h) h = (syms[k].w > 2 * syms[k].h) ? w / 4 : h;
+            else w = h;
+            if (syms[k].h > syms[k].w) w = h / 2;
+            InsertSymbol(k, &c, 0, w, h, MARK_LEGEND, 0);
+            s = PutN(buf, used[k], 1);
+            PutField(PutS(s, " x "), @StrSyms, k);
+        } else if (id >= LG_LINE) {
+            k = (id >= LG_PIPE) ? id - LG_PIPE : id - LG_LINE;
+            ld = (id >= LG_PIPE) ? pipeTab[k] : lineTab[k];
+            if (ld.mm) {                        /* hier nicht in wahrer Dicke */
+                ld.pt = MakeWWFixed(ld.mm > 100 ? 5 : 2);
+                ld.mm = 0;
+            }
+            p = q = c;
+            p.x -= MakeWWFixed(13);
+            q.x += MakeWWFixed(13);
+            AddLine(&p, &q, &ld, MARK_LEGEND, 0);
+            s = PutField(buf, (id >= LG_PIPE) ? @StrPipes : @StrLines, k);
+            PutLen(PutS(s, ", "), (id >= LG_PIPE) ? pipeSum[k] : lineSum[k]);
+        } else if (id >= LG_HOUSE) {
+            AddHouse(id - LG_HOUSE, &c, 0, MakeWWFixed(26), h, MARK_LEGEND);
+            PutField(buf, @StrHouses, id - LG_HOUSE);
+        } else {
+            RectPoly(&c, (FPt *) &ux, MakeWWFixed(26), h);
+            AddArea(id, MARK_LEGEND, 0);
+            s = PutField(buf, @StrAreas, id);
+            PutS(PutM2(PutS(s, ", "), areaSum[id]), " qm");
+        }
+        AddLabel(x + 31, t + 1, cw - 34, rh - 1, buf, y->font > 10 ? 10 : 8, 0, C_BLK,
+                 MARK_LEGEND, 0);
+    }
+    nPoly = 0;
+    return fits;
+}
+
+/* Legende im eingerichteten Plan erneuern; FALSE = kein Legendenfeld */
+static Boolean
+RefreshLegend(void)
+{
+    Layout y;
+    word   w, h, fo = ReadFrame(&w, &h);
+    Boolean fits;
+
+    if (!(fo & FO_LEGEND)) return FALSE;
+    DropPoly();
+    MakeLayout(w, h, fo, &y);
+    ScanPlan();
+    UndoBegin(@UndoLegend);
+    Deselect();
+    if (SelectMarked(MARK_LEGEND, MARK_LEGEND))
+        @call gBody::MSG_GB_DELETE_SELECTED_GROBJS();
+    MakeBegin();
+    fits = AddLegend(&y.leg, &y);
+    MakeEnd();
+    UndoEnd();
+    Deselect();
+    Refresh();
+    if (!fits) Tell(@StrLegendFull);
+    return TRUE;
+}
+
+/***********************************************************************
+ *              Nordpfeil und Massstabsleiste
+ ***********************************************************************/
+static void _near
+AddNorth(Layout *y)
+{
+    FPt c;
+    word k = (y->font > 10) ? 4 : 3;            /* 40 x 60 oder 30 x 45 Punkt */
+
+    c.x = MakeWWFixed(y->draw.r - 11 * k);
+    c.y = MakeWWFixed(y->draw.t + 11 * k);
+    InsertSymbol(SYM_NORTH, &c, MakeWWFixed(ReadNorth()), MakeWWFixed(10 * k),
+                 MakeWWFixed(15 * k), MARK_FRAME, FR_NORTH);
+    AddLabel(y->draw.r - 11 * k - 7, y->draw.t + 11 * k + 1, 14, 13, "N", 10,
+             LB_BOLD | LB_CENTER, C_BLK, MARK_FRAME, FR_NORTH);
+}
+
+/* Leiste aus fuenf abwechselnd schwarzen und weissen Feldern; ein Feld ist
+ * so viele Meter lang, dass sie auf etwa 5 cm Papier passt */
+static void _near
+AddScaleBar(Layout *y)
+{
+    static const word unit[7] = { 20000, 10000, 5000, 2000, 1000, 500, 200 };
+    GStateHandle  gs;
+    VMBlockHandle vm;
+    char  buf[20], *p;
+    word  i, k;
+    sword u, x = y->draw.l + 12, b = y->draw.b - 10;
+    FPt   c;
+
+    for (i = 0; i < 6 && PtFromMm((sdword) unit[i] * 5) > MakeWWFixed(150); i++) ;
+    u = UN(PtFromMm(unit[i]));
+    gs = GrCreateGString(BodyFile(), GST_VMEM, &vm);
+    GsReset(gs);
+    for (k = 0; k < 5; k++) {
+        AreaColor(gs, (k & 1) ? C_WHT : C_BLK);
+        GrFillRect(gs, u * k, 0, u * (k + 1), 5 * UN_PER_PT);
+    }
+    LineColor(gs, C_BLK);
+    GrDrawRect(gs, 0, 0, 5 * u, 5 * UN_PER_PT);
+    GrEndGString(gs);
+    GrDestroyGString(gs, 0, GSKT_LEAVE_DATA);
+    c.x = MakeWWFixed(x) + ((sdword) u * 5 << 11);
+    c.y = MakeWWFixed(b) - 0x28000;
+    AddGString(vm, &c, MakeWWFixed(1) / UN_PER_PT, 0, MARK_FRAME, FR_BAR);
+    AddLabel(x - 10, b - 17, 20, 11, "0", 8, LB_CENTER, C_BLK, MARK_FRAME, FR_BAR);
+    p = PutN(buf, unit[i] / 200, 1);            /* 5 Felder in Metern */
+    PutS(p, " m");
+    AddLabel(x + (sword) (((sdword) u * 5) / UN_PER_PT) - 20, b - 17, 40, 11, buf, 8,
+             LB_CENTER, C_BLK, MARK_FRAME, FR_BAR);
+}
+
+/***********************************************************************
+ *              UpdateFrame
+ ***********************************************************************
+ * ZWECK:       Massstab oder Nordrichtung hat sich geaendert: Planangabe,
+ *              Leiste und Pfeil nachfuehren.
+ ***********************************************************************/
+static void
+UpdateFrame(void)
+{
+    Layout y;
+    char buf[10];
+    word w, h, id, fo = ReadFrame(&w, &h);
+    optr o = FindFrame(FR_DATA + FR_SCALE), ward;
+
+    if (!(fo & FO_ANY)) return;
+    @call process::MSG_GEN_PROCESS_UNDO_IGNORE_ACTIONS(FALSE);
+    if (o) {
+        ScaleText(buf);
+        ward = @call o::MSG_GOVG_GET_VIS_WARD_OD();
+        @call ward::MSG_VIS_TEXT_REPLACE_ALL_PTR(buf, 0);
+    }
+    MakeLayout(w, h, fo, &y);
+    @call gBody::MSG_GB_REMOVE_ALL_GROBJS_FROM_SELECTION_LIST();
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o))
+        if (MarkOf(o, &id) == MARK_FRAME && (id == FR_NORTH || id == FR_BAR))
+            @call o::MSG_GO_BECOME_SELECTED(HUM_MANUAL);
+    if (@call gBody::MSG_GB_GET_NUM_SELECTED_GROBJS())
+        @call gBody::MSG_GB_DELETE_SELECTED_GROBJS();
+    if (fo & FO_NORTH) AddNorth(&y);
+    if (fo & FO_BAR) AddScaleBar(&y);
+    @call gBody::MSG_GB_REMOVE_ALL_GROBJS_FROM_SELECTION_LIST();
+    @call process::MSG_GEN_PROCESS_UNDO_ACCEPT_ACTIONS();
+}
+
+/* Mitte der freien Zeichenflaeche */
+static void
+DrawCenter(FPt *c, Layout *y)
+{
+    word w, h, fo = ReadFrame(&w, &h);
+
+    MakeLayout(w, h, fo, y);
+    if (!(fo & FO_ANY)) {                       /* ohne Plankopf: ganzes Blatt */
+        y->draw.l = y->draw.t = 0;
+        y->draw.r = w;
+        y->draw.b = h;
+    }
+    c->x = MakeWWFixed(y->draw.l + y->draw.r) / 2;
+    c->y = MakeWWFixed(y->draw.t + y->draw.b) / 2;
+}
+
+/***********************************************************************
+ *              CenterPlan
+ ***********************************************************************
+ * ZWECK:       Zeichnung in die Mitte der Zeichenflaeche schieben.
+ * PARAMETER:   always  FALSE: nur, wenn sie ueber die Flaeche hinausragt
+ ***********************************************************************/
+static void
+CenterPlan(Boolean always)
+{
+    Layout y;
+    FPt    lo, hi, c;
+
+    if (!PlanBounds(&lo, &hi)) return;
+    DrawCenter(&c, &y);
+    if (!always &&
+        (sdword) lo.x >= (sdword) MakeWWFixed(y.draw.l) &&
+        (sdword) lo.y >= (sdword) MakeWWFixed(y.draw.t) &&
+        (sdword) hi.x <= (sdword) MakeWWFixed(y.draw.r) &&
+        (sdword) hi.y <= (sdword) MakeWWFixed(y.draw.b)) return;
+    c.x -= lo.x + (sdword) (hi.x - lo.x) / 2;
+    c.y -= lo.y + (sdword) (hi.y - lo.y) / 2;
+    @call process::MSG_GEN_PROCESS_UNDO_IGNORE_ACTIONS(FALSE);
+    MovePlan(c.x, c.y);
+    @call process::MSG_GEN_PROCESS_UNDO_ACCEPT_ACTIONS();
+}
+
+/***********************************************************************
+ *              SetupFrame
+ ***********************************************************************
+ * ZWECK:       Blatt einrichten: Format, Titel, Planangaben, Legende,
+ *              Nordpfeil und Massstabsleiste.
+ * PARAMETER:   fmt    Nummer in paper[]
+ *              fo     FO_...
+ *              title  Ueberschrift
+ *              data   die Planangaben
+ ***********************************************************************/
+static void
+SetupFrame(word fmt, word fo, char *title, char data[FR_NDATA][FIELD_LEN])
+{
+    Layout y;
+    word   w = paper[fmt][0], h = paper[fmt][1], size;
+    Boolean fits = TRUE;
+
+    /* alten Plankopf entfernen, Format umstellen */
+    DropPoly();
+    @call process::MSG_GEN_PROCESS_UNDO_FLUSH_ACTIONS();
+    @call process::MSG_GEN_PROCESS_UNDO_IGNORE_ACTIONS(FALSE);
+    @call gBody::MSG_GB_REMOVE_ALL_GROBJS_FROM_SELECTION_LIST();
+    if (SelectMarked(MARK_FRAME, MARK_LEGEND))
+        @call gBody::MSG_GB_DELETE_SELECTED_GROBJS();
+    SetPaper(w, h);
+    StoreFrame(fo | FO_ANY);
+    MakeLayout(w, h, fo, &y);
+    CenterPlan(FALSE);
+
+    size = (y.font > 10) ? 22 : 15;
+    AddBox(y.draw.l, y.draw.t, y.head.r, y.data.b, C_NONE, C_BLK, 0x10000, MARK_FRAME, FR_LINE);
+    AddBox(y.head.l, y.head.t, y.head.r, y.head.b, C_LAWN, C_BLK, 0x8000, MARK_FRAME, FR_LINE);
+    AddLabel(y.head.l + 6, y.head.t + 4, y.head.r - y.head.l - 12, y.head.b - y.head.t - 5,
+             title, size, LB_BOLD, C_BLK, MARK_FRAME, FR_TITLE);
+    AddData(&y, data);
+    if (fo & FO_LEGEND) {
+        ScanPlan();
+        fits = AddLegend(&y.leg, &y);
+    }
+    if (fo & FO_NORTH) AddNorth(&y);
+    if (fo & FO_BAR) AddScaleBar(&y);
+    @call gBody::MSG_GB_REMOVE_ALL_GROBJS_FROM_SELECTION_LIST();
+    @call process::MSG_GEN_PROCESS_UNDO_ACCEPT_ACTIONS();
+    haveLast = havePath = FALSE;
+    @call gBody::MSG_GB_INVALIDATE();
+    if (!fits) Tell(@StrLegendFull);
+}
+
+#pragma code_seg()

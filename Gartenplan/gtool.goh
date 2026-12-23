@@ -1,0 +1,1359 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  DATEI:     gtool.goh  -  Werkzeuge: Maus, Fangen, Vorschau, Einsetzen
+ *
+ *  Ablauf eines Zugs:
+ *    Druecken   ToolStart()  Linien einsammeln, Anfang einrasten
+ *    Ziehen     ToolMove()   Ziel einrasten, Vorschau und Masse zeigen
+ *    Loslassen  ToolEnd()    Objekte erzeugen
+ *
+ *  Das Vieleck (T_POLY) braucht mehrere Zuege: Jeder setzt eine Ecke; ein
+ *  Klick auf die erste Ecke oder die Eingabetaste schliesst es.
+ *
+ *  Die Vorschau besteht aus einer Liste von Strichen (ghost[]), die
+ *  invertierend gezeichnet werden; nochmal zeichnen loescht sie wieder.
+ *
+ *  SPDX-License-Identifier: Apache-2.0
+ *  2026 (c) Johannes Moeller, Syhra
+ *
+ ***********************************************************************/
+
+#pragma code_seg("ToolCode")
+
+#define MAXGHOST    (MAXPOLY + 8)       /* Striche der Vorschau */
+
+typedef struct { sword x1, y1, x2, y2; } GhostLine;
+
+static GhostLine ghost[MAXGHOST];
+static word    nGhost = 0;              /* aufgebaute Striche */
+static Boolean ghostOn = FALSE;         /* gerade auf dem Bildschirm */
+static Boolean dragging = FALSE;        /* Maustaste ist unten */
+
+static FPt   p0, p1;                    /* Anfang und Ende des Zugs */
+static word  hitWall;                   /* Linie unter dem Tor */
+static WWFixedAsDWord hitPos;           /* Lage der Mitte auf dieser Linie */
+static sword doorSide, doorHinge;       /* Tor: Seite und Anschlag (+1/-1) */
+static FPt   symPos;                    /* Stueck: Mitte ... */
+static WWFixedAsDWord symAngle;         /* ... und Drehung im Uhrzeigersinn */
+static WWFixedAsDWord freeStep;         /* Punktabstand beim Freihandziehen */
+
+#define FREE_STEP   MakeWWFixed(6)      /* anfangs 6 Punkt */
+#define CLOSE_PT    MakeWWFixed(8)      /* so nah gilt "auf die erste Ecke" */
+
+/* wird dieses Werkzeug freihaendig gezogen? */
+#define IsFree(t)   ((t) == T_FREE || (t) == T_CURVE)
+
+/***********************************************************************
+ *              Statuszeile
+ ***********************************************************************/
+static void
+Status(char *s)
+{
+    @call GPStatus::MSG_GEN_REPLACE_VIS_MONIKER_TEXT(s, VUM_NOW);
+}
+
+/* Laenge in m anhaengen: "1,20 m" */
+static char *
+PutLen(char *p, sdword mm)
+{
+    return PutS(PutM(p, mm), " m");
+}
+
+/* Hoehe mit Vorzeichen: "+0,50" */
+static char *
+PutLevel(char *p)
+{
+    if (levelCm >= 0) p = PutS(p, levelCm ? "+" : "\261");      /* Plusminus */
+    return PutM(p, (sdword) levelCm * 10);
+}
+
+/* eingestellte Vorgabe zu einem Werkzeug anhaengen, z.B. "Holzzaun" */
+static char *
+PutPreset(char *p, word t)
+{
+    switch (t) {
+        case T_LINE:  return PutField(p, @StrLines, lineKind);
+        case T_HOUSE: return PutField(p, @StrHouses, houseKind);
+        case T_PIPE:  return PutField(p, @StrPipes, pipeKind);
+        case T_SLOPE: return PutLen(p, (sdword) slopeCm * 10);
+        case T_LEVEL: return PutLevel(p);
+        case T_GATE:
+            p = PutField(p, @StrGates, gateKind);
+            return PutLen(PutS(p, ", "), gateMm);
+        case T_RECT: case T_OVAL: case T_FREE: case T_POLY: case T_FILL:
+            return PutField(p, @StrAreas, areaKind);
+        case T_PATH: case T_CURVE:
+            p = PutField(p, @StrAreas, pathKind);
+            return PutLen(PutS(p, ", "), pathMm);
+        case T_SYMBOL:
+            return PutField(p, @StrSyms, symId);
+        case T_ROW:
+            p = PutField(p, @StrSyms, symId);
+            p = PutField(p, @StrWords, 7);
+            return PutLen(p, (sdword) (rowCm ? rowCm : symW) * 10);
+    }
+    *p = 0;
+    return p;
+}
+
+/* Erklaerung zum gewaehlten Werkzeug, davor seine Vorgabe */
+static void
+StatusHint(void)
+{
+    char buf[260], *p = buf, *q;
+
+    p = PutS(p, "[");
+    q = PutPreset(p, curTool);
+    p = (q == p) ? buf : PutS(q, "]  ");
+    PutField(p, @StrHints, curTool);
+    Status(buf);
+}
+
+/* Eine Vorgabe wurde geaendert: neuen Wert zeigen (n: Wort in StrPreset) */
+static void
+StatusPreset(word n, word t)
+{
+    char buf[120];
+
+    PutPreset(PutField(buf, @StrPreset, n), t);
+    Status(buf);
+}
+
+static void
+Tell(optr text)
+{
+    MemLock(OptrToHandle(text));
+    UserStandardDialog(0, 0, 0, 0, LMemDeref(text),
+                       (CDT_NOTIFICATION << CDBF_DIALOG_TYPE_OFFSET) |
+                       (GIT_NOTIFICATION << CDBF_INTERACTION_TYPE_OFFSET));
+    MemUnlock(OptrToHandle(text));
+}
+
+/***********************************************************************
+ *              Vorschau
+ ***********************************************************************/
+
+/* Striche ab Nummer from auf dem Bildschirm umkehren (zeichnen oder
+ * loeschen) */
+static void
+GhostFlip(word from)
+{
+    GStateHandle gs;
+    word i;
+
+    if (from >= nGhost || !gBody) return;
+    gs = @call gBody::MSG_GB_CREATE_GSTATE();
+    if (!gs) return;
+    GrSetMixMode(gs, MM_INVERT);
+    GrSetLineWidth(gs, 0);
+    for (i = from; i < nGhost; i++)
+        GrDrawLine(gs, ghost[i].x1, ghost[i].y1, ghost[i].x2, ghost[i].y2);
+    GrDestroyState(gs);
+}
+
+static void
+GhostHide(void)
+{
+    if (ghostOn) GhostFlip(0);
+    ghostOn = FALSE;
+    nGhost = 0;
+}
+
+static void
+GhostShow(void)
+{
+    GhostFlip(0);
+    ghostOn = TRUE;
+}
+
+/* 16.16 auf ganze Punkte runden */
+#define RND(v)  ((sword) IntegerOf((v) + 0x8000))
+
+static void
+GhostAdd(FPt *a, FPt *b)
+{
+    GhostLine *g;
+
+    if (nGhost >= MAXGHOST) return;
+    g = &ghost[nGhost++];
+    g->x1 = RND(a->x); g->y1 = RND(a->y);
+    g->x2 = RND(b->x); g->y2 = RND(b->y);
+}
+
+/* Umriss in poly[] anzeigen */
+static void
+GhostPoly(Boolean closed)
+{
+    word i;
+
+    for (i = 1; i < nPoly; i++) GhostAdd(&poly[i - 1], &poly[i]);
+    if (closed && nPoly > 2) GhostAdd(&poly[nPoly - 1], &poly[0]);
+}
+
+/* Umriss eines gedrehten Rechtecks: Mitte c, x-Achse u, Groesse w x h */
+static void
+GhostBox(FPt *c, FPt *u, WWFixedAsDWord w, WWFixedAsDWord h)
+{
+    FPt v, m, q[4];
+    word i;
+
+    v.x = -(sdword) u->y;
+    v.y = u->x;
+    Along(&m, c, &v, -(sdword) h / 2);
+    Along(&q[0], &m, u, -(sdword) w / 2);
+    Along(&q[1], &m, u, (sdword) w / 2);
+    Along(&q[2], &q[1], &v, h);
+    Along(&q[3], &q[0], &v, h);
+    for (i = 0; i < 4; i++) GhostAdd(&q[i], &q[(i + 1) & 3]);
+}
+
+/* angefangenes Vieleck vergessen, z.B. beim Wechsel des Dokuments */
+static void
+DropPoly(void)
+{
+    if (!polyOn) return;
+    GhostHide();
+    polyOn = FALSE;
+    nPoly = 0;
+}
+
+/***********************************************************************
+ *              NearestWall
+ ***********************************************************************
+ * ZWECK:       Linie suchen, die dem Punkt am naechsten ist.
+ * PARAMETER:   p     Punkt
+ *              max   groesster Abstand vom Rand der Linie
+ *              pos   bekommt die Lage des Fusspunkts auf der Linie
+ *              dist  bekommt den Abstand von der Mitte mit
+ *                    Vorzeichen (Seite der Linie)
+ *              kinds nur Linien mit kind < kinds
+ * RUECKGABE:   Nummer in walls[] oder MAXWALL
+ ***********************************************************************/
+static word
+NearestWall(FPt *p, WWFixedAsDWord max, WWFixedAsDWord *pos, WWFixedAsDWord *dist,
+            word kinds)
+{
+    word i, best = MAXWALL;
+    WWFixedAsDWord t, d, bd = 0x7fffffff, a;
+    FPt  r, n;
+    Wall *w;
+
+    for (i = 0; i < nWalls; i++) {
+        w = &walls[i];
+        if (w->kind >= kinds) continue;
+        r.x = p->x - w->a.x;
+        r.y = p->y - w->a.y;
+        t = Dot(&r, &w->u);
+        if ((sdword) t < 0 || (sdword) t > (sdword) w->len) continue;
+        n.x = -(sdword) w->u.y;
+        n.y = w->u.x;
+        d = Dot(&r, &n);
+        a = AbsW(d);
+        if (a > max + w->th / 2 || a >= bd) continue;
+        bd = a;
+        best = i;
+        *pos = t;
+        *dist = d;
+    }
+    return best;
+}
+
+
+/***********************************************************************
+ *              SnapPoint
+ ***********************************************************************
+ * ZWECK:       Mauspunkt einrasten.
+ * PARAMETER:   p     Mauspunkt, wird geaendert
+ *              from  Anfang des Zugs oder NULL beim ersten Punkt
+ *              ortho TRUE: nur waagrecht oder senkrecht von from aus
+ * VORGEHEN:    Reihenfolge: Ecke oder Linienende - Punkt auf einer Linie -
+ *              Fangraster. Wer fast waagrecht oder senkrecht zieht (bis
+ *              etwa 1 Grad), zieht genau so. Dann wird erst die Richtung
+ *              gewaehlt und danach nur noch die Laenge eingerastet; eine
+ *              vorhandene Ecke auf gleicher Hoehe gibt dabei die Laenge
+ *              vor.
+ ***********************************************************************/
+static void
+SnapPoint(FPt *p, FPt *from, Boolean ortho)
+{
+    WWFixedAsDWord tol = MakeWWFixed(SNAP_PT), dx, dy, pos, dist, len;
+    word i;
+    Wall *w;
+    FPt  *e, u;
+    Boolean horiz = FALSE, k;
+
+    /* genau auf eine Ecke geht immer vor */
+    if ((opts & OP_SNAP) && !ortho) {
+        for (i = 0; i < nWalls; i++) {
+            for (k = 0; k < 2; k++) {
+                e = k ? &walls[i].b : &walls[i].a;
+                if (AbsW(e->x - p->x) > tol || AbsW(e->y - p->y) > tol) continue;
+                *p = *e;
+                return;
+            }
+        }
+    }
+    if (from) {
+        dx = AbsW(p->x - from->x);
+        dy = AbsW(p->y - from->y);
+        horiz = dx >= dy;
+        if (dy < dx / 50 || dx < dy / 50) ortho = TRUE;
+        if (ortho) { if (horiz) p->y = from->y; else p->x = from->x; }
+    }
+    if (opts & OP_SNAP) {
+        if (ortho) {
+            for (i = 0; i < nWalls; i++) {
+                for (k = 0; k < 2; k++) {
+                    e = k ? &walls[i].b : &walls[i].a;
+                    if (horiz && AbsW(e->x - p->x) <= tol) { p->x = e->x; return; }
+                    if (!horiz && AbsW(e->y - p->y) <= tol) { p->y = e->y; return; }
+                }
+            }
+        }
+        i = NearestWall(p, tol / 2, &pos, &dist, 0xffff);
+        if (i != MAXWALL) {
+            w = &walls[i];
+            if (ortho) {
+                /* nur Linien quer zur Zugrichtung halten die Laenge fest */
+                if (horiz && AbsW(w->u.x) < 0x400) { p->x = w->a.x; return; }
+                if (!horiz && AbsW(w->u.y) < 0x400) { p->y = w->a.y; return; }
+            } else {
+                Along(p, &w->a, &w->u, PtFromMm(SnapMm(MmFromPt(pos))));
+                return;
+            }
+        }
+    }
+    if (!from) {
+        p->x = PtFromMm(SnapMm(MmFromPt(p->x)));
+        p->y = PtFromMm(SnapMm(MmFromPt(p->y)));
+    } else if (ortho) {
+        p->x = from->x + PtFromMm(SnapMm(MmFromPt(p->x - from->x)));
+        p->y = from->y + PtFromMm(SnapMm(MmFromPt(p->y - from->y)));
+    } else {
+        /* frei: Richtung bleibt, Laenge rastet ein */
+        dx = p->x - from->x;
+        dy = p->y - from->y;
+        len = Hypot(dx, dy);
+        if (len < 0x8000) return;
+        u.x = GrSDivWWFixed(dx, len);
+        u.y = GrSDivWWFixed(dy, len);
+        Along(p, from, &u, PtFromMm(SnapMm(MmFromPt(len))));
+    }
+}
+
+/* Richtung und Laenge von a nach b; FALSE, wenn zu kurz */
+static Boolean
+Direction(FPt *a, FPt *b, FPt *u, WWFixedAsDWord *len)
+{
+    *len = Hypot(b->x - a->x, b->y - a->y);
+    if (*len < 0x10000) return FALSE;
+    u->x = GrSDivWWFixed(b->x - a->x, *len);
+    u->y = GrSDivWWFixed(b->y - a->y, *len);
+    return TRUE;
+}
+
+/* Richtung als Winkel im Uhrzeigersinn, 0 = rechts, in Grad */
+static WWFixedAsDWord
+AngleOf(FPt *u)
+{
+    WWFixedAsDWord a = (AbsW(u->y) < 0x40) ? 0 : GrQuickArcSine(AbsW(u->y), 1);
+
+    if ((sdword) u->x < 0) a = MakeWWFixed(180) - a;
+    if ((sdword) u->y < 0 && a) a = MakeWWFixed(360) - a;
+    return a;
+}
+
+/* Mitte zwischen zwei Punkten */
+static void
+Middle(FPt *c, FPt *a, FPt *b)
+{
+    c->x = a->x + (sdword) (b->x - a->x) / 2;
+    c->y = a->y + (sdword) (b->y - a->y) / 2;
+}
+
+#pragma code_seg("BuildCode")
+
+/***********************************************************************
+ *              Masslinie
+ ***********************************************************************
+ * ZWECK:       Linie mit schraegen Strichen an den Enden und der Laenge
+ *              in Metern darueber. Der Text ist immer von unten oder
+ *              von rechts lesbar.
+ ***********************************************************************/
+static void
+AddDimension(FPt *a, FPt *b)
+{
+    static const FPt ux = { 0x10000, 0 };
+    char  buf[20];
+    FPt   u, v, c, m, d;
+    WWFixedAsDWord len, ang;
+    optr  o;
+    word  i;
+
+    if (!Direction(a, b, &u, &len)) return;
+    if ((sdword) u.x < -0x200 || (AbsW(u.x) <= 0x200 && (sdword) u.y > 0)) {
+        u.x = -(sdword) u.x;                    /* Leserichtung herstellen */
+        u.y = -(sdword) u.y;
+    }
+    v.x = -(sdword) u.y;
+    v.y = u.x;
+    c.x = a->x + (sdword) (b->x - a->x) / 2;
+    c.y = a->y + (sdword) (b->y - a->y) / 2;
+    Deselect();
+    o = NewShape((ClassStruct *) &LineClass, &c, b->x - a->x, b->y - a->y, (FPt *) &ux);
+    SetStyle(o, C_NONE, C_BLK, 0x4000, LE_BUTTCAP, MARK_DIM, 1);
+    AddShape(o);
+    for (i = 0; i < 2; i++) {
+        /* Schraegstrich, 6 Punkt lang */
+        d.x = u.x * 2 - v.x * 2;
+        d.y = u.y * 2 - v.y * 2;
+        o = NewShape((ClassStruct *) &LineClass, i ? b : a, d.x * 2, d.y * 2, (FPt *) &ux);
+        SetStyle(o, C_NONE, C_BLK, 0xc000, LE_BUTTCAP, 0, 0);
+        AddShape(o);
+    }
+    PutM(buf, MmFromPt(len));
+    Along(&m, &c, &v, -MakeWWFixed(6));
+    ang = 0;
+    if (AbsW(u.y) > 0x200) {
+        ang = GrQuickArcSine(AbsW(u.y), 1);
+        if ((sdword) u.y > 0) ang = MakeWWFixed(360) - ang;
+    }
+    AddText(&m, 60, 11, buf, 9, FALSE, ang, 0);
+    GroupSelected();
+}
+
+
+/***********************************************************************
+ *              AddSlope
+ ***********************************************************************
+ * ZWECK:       Boeschung: a-b ist die obere Kante, das Gelaende faellt
+ *              (in Zugrichtung gesehen) nach rechts ab. Wie im Lageplan
+ *              ueblich, stehen quer dazu abwechselnd lange und halbe
+ *              Striche.
+ ***********************************************************************/
+static void
+AddSlope(FPt *a, FPt *b)
+{
+    GStateHandle  gs;
+    VMBlockHandle vm;
+    FPt   u, v, c, q, r, lo, hi;
+    WWFixedAsDWord len, d = PtFromMm((sdword) slopeCm * 10), t;
+    word  i, n;
+
+    if (!Direction(a, b, &u, &len)) return;
+    if (d < MakeWWFixed(4)) d = MakeWWFixed(4);
+    v.x = -(sdword) u.y;                        /* rechts der Zugrichtung */
+    v.y = u.x;
+    /* Umriss a, b und beide um d nach rechts versetzt */
+    Along(&q, a, &v, d);
+    Along(&r, b, &v, d);
+#define LESS(x, y)  ((sdword) (x) < (sdword) (y) ? (x) : (y))
+#define MORE(x, y)  ((sdword) (x) > (sdword) (y) ? (x) : (y))
+    lo.x = LESS(LESS(a->x, b->x), LESS(q.x, r.x));
+    lo.y = LESS(LESS(a->y, b->y), LESS(q.y, r.y));
+    hi.x = MORE(MORE(a->x, b->x), MORE(q.x, r.x));
+    hi.y = MORE(MORE(a->y, b->y), MORE(q.y, r.y));
+#undef LESS
+#undef MORE
+    Middle(&c, &lo, &hi);
+
+    gs = GrCreateGString(BodyFile(), GST_VMEM, &vm);
+    GsReset(gs);
+    LineColor(gs, C_UMBER);
+    GrDrawLine(gs, UN(a->x - c.x), UN(a->y - c.y), UN(b->x - c.x), UN(b->y - c.y));
+    n = (IntegerOf(len) / 5 + 1) & ~1;          /* gerade: erster und letzter lang */
+    if (n < 2) n = 2;
+    for (i = 0; i <= n; i++) {
+        t = len / n * i;
+        Along(&q, a, &u, t);
+        Along(&r, &q, &v, (i & 1) ? d / 2 : d);
+        GrDrawLine(gs, UN(q.x - c.x), UN(q.y - c.y), UN(r.x - c.x), UN(r.y - c.y));
+    }
+    GrEndGString(gs);
+    GrDestroyGString(gs, 0, GSKT_LEAVE_DATA);
+    AddGString(vm, &c, MakeWWFixed(1) / UN_PER_PT, 0, MARK_SLOPE, 0);
+}
+
+/***********************************************************************
+ *              AddLevel
+ ***********************************************************************
+ * ZWECK:       Hoehenpunkt: Dreieck mit der Spitze auf p, darueber die
+ *              Hoehe in Metern. Beides ist eine Gruppe.
+ ***********************************************************************/
+static void
+AddLevel(FPt *p)
+{
+    static const Point tri[3] = { { -64, -56 }, { 64, -56 }, { 0, 56 } };
+    GStateHandle  gs;
+    VMBlockHandle vm;
+    FPt  c;
+    char buf[20];
+
+    Deselect();
+    gs = GrCreateGString(BodyFile(), GST_VMEM, &vm);
+    GsReset(gs);
+    AreaColor(gs, C_WHT);
+    GrFillPolygon(gs, WINDING, tri, 3);
+    LineColor(gs, C_BLK);
+    GrDrawPolygon(gs, tri, 3);
+    GrEndGString(gs);
+    GrDestroyGString(gs, 0, GSKT_LEAVE_DATA);
+    c = *p;
+    c.y -= 0x38000;                             /* 3,5 Punkt: halbe Hoehe */
+    AddGString(vm, &c, MakeWWFixed(1) / UN_PER_PT, 0, MARK_LEVEL, 0);
+    PutLevel(buf);
+    c.y -= MakeWWFixed(10);
+    AddText(&c, 60, 12, buf, 9, FALSE, 0, MARK_LEVEL);
+    GroupSelected();
+}
+
+/***********************************************************************
+ *              Tore
+ ***********************************************************************/
+
+/* Linie unter der Maus suchen und das Tor darauf einpassen.
+ * RUECKGABE: FALSE, wenn dort keine Linie oder kein Platz ist */
+static Boolean
+FindOpening(FPt *p)
+{
+    WWFixedAsDWord pos, dist, half = PtFromMm(gateMm) / 2;
+    Wall *w;
+
+    hitWall = NearestWall(p, MakeWWFixed(SNAP_PT + 3), &pos, &dist, NLINES);
+    if (hitWall == MAXWALL) return FALSE;
+    w = &walls[hitWall];
+    if (w->len < 2 * half) { hitWall = MAXWALL; return FALSE; }
+    /* Abstand der Torkante vom Anfang der Linie einrasten */
+    pos = PtFromMm(SnapMm(MmFromPt(pos - half))) + half;
+    if ((sdword) pos < (sdword) half) pos = half;
+    if ((sdword) (pos + half) > (sdword) w->len) pos = w->len - half;
+    hitPos = pos;
+    doorSide = ((sdword) dist < 0) ? -1 : 1;
+    doorHinge = -1;
+    return TRUE;
+}
+
+/* ein Rechteck im Koordinatensystem der Linie: x laengs, y quer
+ * dazu, Ursprung in der Mitte der Oeffnung */
+static void
+WallBox(FPt *c, FPt *u, WWFixedAsDWord x, WWFixedAsDWord y, WWFixedAsDWord w,
+        WWFixedAsDWord h, byte fill, byte line, word mark, word id)
+{
+    FPt v, m;
+    optr o;
+
+    v.x = -(sdword) u->y;
+    v.y = u->x;
+    Along(&m, c, u, x);
+    Along(&m, &m, &v, y);
+    o = NewShape((ClassStruct *) &RectClass, &m, w, h, u);
+    SetStyle(o, fill, line, 0x4000, LE_BUTTCAP, mark, id);
+    AddShape(o);
+}
+
+/***********************************************************************
+ *              AddLeaf
+ ***********************************************************************
+ * ZWECK:       geoeffneten Torfluegel mit Schwenkbogen zeichnen.
+ * PARAMETER:   c, u    Mitte der Oeffnung und Richtung der Linie
+ *              hx      Lage des Anschlags laengs der Linie
+ *              r       Fluegelbreite
+ *              half    halbe Dicke der Linie
+ *              side    +1/-1: Seite, nach der das Tor aufgeht
+ *              dir     +1/-1: Richtung vom Anschlag zur Oeffnung
+ * VORGEHEN:    Der Bogen ist ein Linienzug aus 8 Stuecken; so bleibt er
+ *              beim Drehen, Spiegeln und Umrechnen genau an seinem Platz.
+ ***********************************************************************/
+static void
+AddLeaf(FPt *c, FPt *u, WWFixedAsDWord hx, WWFixedAsDWord r, WWFixedAsDWord half,
+        sword side, sword dir)
+{
+    static const FPt ux = { 0x10000, 0 };
+    FPt  v, hinge, a, b, m;
+    optr o;
+    word i;
+    WWFixedAsDWord leaf = PtFromMm(50), co, si;
+
+    v.x = -(sdword) u->y;
+    v.y = u->x;
+    Along(&hinge, c, u, hx);
+    Along(&hinge, &hinge, &v, (sdword) half * side);
+    /* Fluegel: 5 cm dick, steht rechtwinklig zur Linie */
+    WallBox(c, u, hx + (sdword) leaf / 2 * dir, ((sdword) half + (sdword) r / 2) * side,
+            leaf, r, C_WOOD, C_BLK, 0, 0);
+    for (i = 0; i <= 8; i++) {
+        co = GrQuickCosine(MakeWWFixed(90) * i / 8);
+        si = GrQuickSine(MakeWWFixed(90) * i / 8);
+        Along(&b, &hinge, u, (sdword) GrMulWWFixed(r, co) * dir);
+        Along(&b, &b, &v, (sdword) GrMulWWFixed(r, si) * side);
+        if (i) {
+            m.x = a.x + (sdword) (b.x - a.x) / 2;
+            m.y = a.y + (sdword) (b.y - a.y) / 2;
+            o = NewShape((ClassStruct *) &LineClass, &m, b.x - a.x, b.y - a.y, (FPt *) &ux);
+            SetStyle(o, C_NONE, C_DARK, 0x4000, LE_BUTTCAP, 0, 0);
+            AddShape(o);
+        }
+        a = b;
+    }
+}
+
+
+/***********************************************************************
+ *              AddOpening
+ ***********************************************************************
+ * ZWECK:       Tor oder Durchgang in walls[hitWall] einsetzen. Ein helles
+ *              Rechteck deckt die Linie ab; Pfosten, Fluegel und Bogen
+ *              kommen darueber. Alles ist eine Gruppe.
+ ***********************************************************************/
+static void
+AddOpening(void)
+{
+    Wall *w = &walls[hitWall];
+    WWFixedAsDWord bw = PtFromMm(gateMm), th = w->th, half, t, post;
+    FPt  c, u = w->u;
+
+    if (th < MakeWWFixed(3)) th = MakeWWFixed(3);
+    half = th / 2;
+    Along(&c, &w->a, &u, hitPos);
+    Deselect();
+    WallBox(&c, &u, 0, 0, bw, th + 0x4000, C_SLAB, C_NONE, MARK_GATE, gateKind);
+    /* Pfosten an beiden Kanten */
+    post = PtFromMm(120);
+    if (post < 0x18000) post = 0x18000;
+    WallBox(&c, &u, -(sdword) (bw / 2), 0, post, th, C_DARK, C_BLK, 0, 0);
+    WallBox(&c, &u, (sdword) bw / 2, 0, post, th, C_DARK, C_BLK, 0, 0);
+    switch (gateKind) {
+        case DK_SINGLE:
+            AddLeaf(&c, &u, (sdword) bw / 2 * doorHinge, bw, half, doorSide, -doorHinge);
+            break;
+        case DK_DOUBLE:
+            AddLeaf(&c, &u, -(sdword) (bw / 2), bw / 2, half, doorSide, 1);
+            AddLeaf(&c, &u, (sdword) bw / 2, bw / 2, half, doorSide, -1);
+            break;
+        case DK_SLIDE:
+            /* Torblatt laeuft hinter der Linie, halb geoeffnet */
+            t = PtFromMm(80);
+            if (t < 0x10000) t = 0x10000;
+            WallBox(&c, &u, (sdword) bw / 2 * doorHinge,
+                    ((sdword) half + (sdword) t) * doorSide, bw, t, C_WOOD, C_BLK, 0, 0);
+            break;
+    }
+    GroupSelected();
+}
+
+/***********************************************************************
+ *              AddRow
+ ***********************************************************************
+ * ZWECK:       Reihe von Stuecken von a nach b setzen.
+ * VORGEHEN:    Der gewuenschte Abstand wird so angepasst, dass am Anfang
+ *              und am Ende je ein Stueck steht. RowCount() sagt, wie viele
+ *              es werden.
+ ***********************************************************************/
+#define MAXROW      80
+
+static word
+RowCount(WWFixedAsDWord len)
+{
+    WWFixedAsDWord d = PtFromMm((sdword) (rowCm ? rowCm : symW) * 10);
+    word n;
+
+    if (d < 0x10000) d = 0x10000;
+    n = (word) ((len + d / 2) / d) + 1;
+    return (n > MAXROW) ? MAXROW : n;
+}
+
+static void
+AddRow(FPt *a, FPt *b)
+{
+    FPt  u, c;
+    WWFixedAsDWord len, ang = MakeWWFixed(symRot);
+    word i, n;
+
+    if (!Direction(a, b, &u, &len)) return;
+    n = RowCount(len);
+    /* Bauten und Moebel laufen mit der Reihe, Pflanzen stehen gerade */
+    if (symId >= N_PLANT || syms[symId].w != syms[symId].h) ang = AngleOf(&u);
+    for (i = 0; i < n; i++) {
+        Along(&c, a, &u, (n > 1) ? len / (n - 1) * i : 0);
+        InsertSymbol(symId, &c, ang, PtFromMm((sdword) symW * 10), PtFromMm((sdword) symH * 10),
+                     MARK_SYMBOL, symId);
+    }
+}
+
+#pragma code_seg("ActCode")
+
+/***********************************************************************
+ *              PlaceSymbol
+ ***********************************************************************
+ * ZWECK:       Lage eines Stuecks bestimmen (symPos, symAngle).
+ * VORGEHEN:    Pflanzen und alles Runde stehen frei auf dem Fangraster.
+ *              Bauten, Moebel und Spaliere drehen sich mit dem Ruecken an
+ *              Haus, Mauer oder Zaun, wenn sie sie fast beruehren (nur mit
+ *              der Vorgabe "An Haus und Mauer ruecken").
+ ***********************************************************************/
+static void
+PlaceSymbol(FPt *p)
+{
+    WWFixedAsDWord h = PtFromMm((sdword) symH * 10), pos, dist;
+    word best = MAXWALL;
+    FPt  n, q, dir;
+    Wall *wl;
+
+    symAngle = MakeWWFixed(symRot);
+    symPos.x = PtFromMm(SnapMm(MmFromPt(p->x)));
+    symPos.y = PtFromMm(SnapMm(MmFromPt(p->y)));
+    if ((opts & OP_TOWALL) && (symId >= N_PLANT || syms[symId].w != syms[symId].h))
+        best = NearestWall(p, h / 2 + PtFromMm(400), &pos, &dist, WK_AREA);
+    if (best == MAXWALL) return;
+    wl = &walls[best];
+    n.x = -(sdword) wl->u.y;                    /* weg von der Linie */
+    n.y = wl->u.x;
+    if ((sdword) dist < 0) {
+        n.x = -(sdword) n.x;
+        n.y = -(sdword) n.y;
+    }
+    dir.x = n.y;                                /* y-Achse des Stuecks = n */
+    dir.y = -(sdword) n.x;
+    symAngle = AngleOf(&dir);
+    Along(&q, &wl->a, &wl->u, PtFromMm(SnapMm(MmFromPt(pos))));
+    Along(&symPos, &q, &n, wl->th / 2 + h / 2);
+}
+
+/* naechste Ecke des Vielecks einrasten. Nahe der ersten Ecke: genau darauf,
+ * sonst waere das Schliessen schwer zu treffen */
+static void
+PolySnap(FPt *q)
+{
+    if (nPoly > 2 && AbsW(q->x - poly[0].x) < CLOSE_PT && AbsW(q->y - poly[0].y) < CLOSE_PT)
+        *q = poly[0];
+    else SnapPoint(q, &poly[nPoly - 1], (opts & OP_ORTHO) != 0);
+}
+
+/* Richtung zu symAngle */
+static void
+SymDir(FPt *u)
+{
+    u->x = GrQuickCosine(symAngle);
+    u->y = GrQuickSine(symAngle);
+}
+
+/***********************************************************************
+ *              ShowMove
+ ***********************************************************************
+ * ZWECK:       Vorschau und Statuszeile fuer die augenblickliche Lage.
+ ***********************************************************************/
+static void
+ShowMove(void)
+{
+    char  buf[160], *s = buf;
+    FPt   u, c, d, v, m;
+    WWFixedAsDWord len, a, half;
+    sdword w, h;
+    dword area;
+    word  i, n;
+    static const FPt ux = { 0x10000, 0 };
+
+    switch (curTool) {
+        case T_LINE:
+        case T_PIPE:
+        case T_DIM:
+        case T_PATH:
+        case T_ROW:
+        case T_SLOPE:
+            if (!Direction(&p0, &p1, &u, &len)) break;
+            Middle(&c, &p0, &p1);
+            if (curTool == T_LINE && lineTab[lineKind].mm)
+                GhostBox(&c, &u, len, LineWidth(&lineTab[lineKind]));
+            else if (curTool == T_PATH)
+                GhostBox(&c, &u, len, PtFromMm(pathMm));
+            else GhostAdd(&p0, &p1);
+            if (curTool == T_SLOPE) {
+                /* Pfeil hangabwaerts */
+                v.x = -(sdword) u.y;
+                v.y = u.x;
+                Along(&d, &c, &v, PtFromMm((sdword) slopeCm * 10));
+                GhostAdd(&c, &d);
+            }
+            if (curTool == T_ROW) {
+                n = RowCount(len);
+                for (i = 0; i < n && i < 40; i++) {
+                    Along(&m, &p0, &u, (n > 1) ? len / (n - 1) * i : 0);
+                    v.x = -(sdword) u.y;
+                    v.y = u.x;
+                    half = PtFromMm((sdword) symH * 5);
+                    Along(&c, &m, &v, half);
+                    Along(&d, &m, &v, -(sdword) half);
+                    GhostAdd(&c, &d);
+                }
+                s = PutN(s, n, 1);
+                s = PutField(s, @StrWords, 8);
+                s = PutLen(s, (n > 1) ? MmFromPt(len / (n - 1)) : 0);
+                s = PutS(s, ", ");
+            }
+            s = PutField(s, @StrWords, 0);
+            s = PutLen(s, MmFromPt(len));
+            if (AbsW(u.x) > 0x200 && AbsW(u.y) > 0x200) {
+                /* Winkel wie in "Linie nach Mass": 0 = rechts, 90 = oben */
+                s = PutField(s, @StrWords, 1);
+                a = MakeWWFixed(360) - AngleOf(&u);
+                s = PutN(s, IntegerOf(a + 0x8000), 1);
+                s = PutS(s, "\241");
+            }
+            break;
+        case T_RECT:
+        case T_OVAL:
+        case T_HOUSE:
+            Middle(&c, &p0, &p1);
+            w = MmFromPt(AbsW(p1.x - p0.x));
+            h = MmFromPt(AbsW(p1.y - p0.y));
+            if (curTool == T_OVAL) {
+                OvalPoly(&c, (FPt *) &ux, AbsW(p1.x - p0.x), AbsW(p1.y - p0.y), 20);
+                GhostPoly(TRUE);
+            } else {
+                GhostBox(&c, (FPt *) &ux, AbsW(p1.x - p0.x), AbsW(p1.y - p0.y));
+            }
+            if (w <= 0 || h <= 0) break;
+            s = PutM(s, w);
+            s = PutField(s, @StrWords, 2);
+            s = PutLen(s, h);
+            s = PutField(s, @StrWords, 3);
+            area = (dword) (w / 10) * (h / 10);
+            if (curTool == T_OVAL) area = area / 14 * 11;       /* Pi / 4 */
+            s = PutM2(s, area);
+            s = PutS(s, " qm");
+            break;
+        case T_POLY:
+            /* fertige Kanten, die laufende Kante und ein Kreuz am Anfang */
+            GhostPoly(FALSE);
+            c = d = poly[0];
+            c.x -= CLOSE_PT / 2; d.x += CLOSE_PT / 2;
+            GhostAdd(&c, &d);
+            c = d = poly[0];
+            c.y -= CLOSE_PT / 2; d.y += CLOSE_PT / 2;
+            GhostAdd(&c, &d);
+            if (dragging) GhostAdd(&poly[nPoly - 1], &p1);
+            s = PutN(s, nPoly, 1);
+            s = PutField(s, @StrWords, 6);
+            if (dragging) {
+                s = PutField(s, @StrWords, 0);
+                s = PutLen(s, MmFromPt(Hypot(p1.x - poly[nPoly - 1].x, p1.y - poly[nPoly - 1].y)));
+                s = PutS(s, "  ");
+            }
+            s = PutField(s, @StrWords, 9);
+            break;
+        case T_FREE:
+        case T_CURVE:
+            GhostPoly(FALSE);
+            break;
+        case T_GATE:
+            if (hitWall == MAXWALL) break;
+            u = walls[hitWall].u;
+            v.x = -(sdword) u.y;
+            v.y = u.x;
+            len = PtFromMm(gateMm);
+            half = walls[hitWall].th / 2;
+            Along(&c, &walls[hitWall].a, &u, hitPos);
+            GhostBox(&c, &u, len, walls[hitWall].th);
+            if (gateKind == DK_SINGLE) {
+                /* Fluegel und Sehne des Schwenkbogens */
+                Along(&d, &c, &u, (sdword) len / 2 * doorHinge);
+                Along(&d, &d, &v, (sdword) half * doorSide);
+                Along(&c, &d, &v, (sdword) len * doorSide);
+                GhostAdd(&d, &c);
+                Along(&d, &d, &u, -(sdword) len * doorHinge);
+                GhostAdd(&c, &d);
+            } else if (gateKind != DK_OPEN) {
+                Along(&d, &c, &v, ((sdword) half + 0x80000) * doorSide);
+                GhostAdd(&c, &d);
+            }
+            s = PutLen(s, gateMm);
+            s = PutS(s, ", ");
+            s = PutField(s, @StrWords, 5);
+            s = PutM(s, MmFromPt(hitPos - len / 2));
+            s = PutS(s, " / ");
+            s = PutLen(s, MmFromPt(walls[hitWall].len - hitPos - len / 2));
+            break;
+        case T_SYMBOL:
+            SymDir(&u);
+            GhostBox(&symPos, &u, PtFromMm((sdword) symW * 10), PtFromMm((sdword) symH * 10));
+            s = PutField(s, @StrSyms, symId);
+            s = PutS(s, "  ");
+            s = PutM(s, (sdword) symW * 10);
+            s = PutField(s, @StrWords, 2);
+            s = PutLen(s, (sdword) symH * 10);
+            if (symId < N_PLANT) {
+                s = PutS(s, "  (");
+                s = PutField(s, @StrInfo, symId);
+                s = PutS(s, ")");
+            }
+            break;
+    }
+    if (s != buf) Status(buf);
+}
+
+/***********************************************************************
+ *              Freihand
+ ***********************************************************************/
+
+/* Punkt anhaengen, wenn er weit genug vom letzten weg ist. Ist die Tabelle
+ * voll, faellt jeder zweite Punkt weg und der Abstand verdoppelt sich. */
+static void
+FreePoint(FPt *p)
+{
+    word i, max = (curTool == T_CURVE) ? MAXPOLY / 2 : MAXPOLY;
+    word old = nGhost;
+    FPt *e = &poly[nPoly - 1];
+
+    if (Hypot(p->x - e->x, p->y - e->y) < freeStep) return;
+    if (nPoly >= max) {
+        GhostHide();
+        for (i = 1; 2 * i < nPoly; i++) poly[i] = poly[2 * i];
+        nPoly = i;
+        freeStep *= 2;
+        ShowMove();
+        GhostShow();
+        return;
+    }
+    poly[nPoly++] = *p;
+    /* nur den neuen Strich dazuzeichnen */
+    GhostAdd(&poly[nPoly - 2], &poly[nPoly - 1]);
+    GhostFlip(old);
+    ghostOn = TRUE;
+}
+
+/***********************************************************************
+ *              ToolStart / ToolMove / ToolEnd
+ ***********************************************************************/
+static void
+ToolStart(FPt *p)
+{
+    if (!polyOn) CollectWalls();
+    GhostHide();
+    p0 = p1 = *p;
+    hitWall = MAXWALL;
+    switch (curTool) {
+        case T_LINE: case T_PIPE: case T_DIM: case T_SLOPE:
+        case T_RECT: case T_OVAL: case T_HOUSE: case T_ROW:
+            SnapPoint(&p0, NULL, FALSE);
+            p1 = p0;
+            break;
+        case T_PATH:
+        case T_CURVE:
+            /* am Ende des letzten Stuecks weiter */
+            if (havePath && AbsW(p->x - pathEnd.x) < MakeWWFixed(12) &&
+                AbsW(p->y - pathEnd.y) < MakeWWFixed(12)) p0 = pathEnd;
+            else if (curTool == T_PATH) SnapPoint(&p0, NULL, FALSE);
+            p1 = p0;
+            if (curTool == T_PATH) break;
+            /* weiter wie bei der Freihandflaeche */
+        case T_FREE:
+            poly[0] = p0;
+            nPoly = 1;
+            freeStep = FREE_STEP;
+            break;
+        case T_POLY:
+            if (!polyOn) {
+                SnapPoint(&p0, NULL, FALSE);
+                p1 = p0;
+                poly[0] = p0;
+                nPoly = 1;
+                polyOn = TRUE;
+            } else {
+                PolySnap(&p1);
+            }
+            break;
+        case T_GATE:
+            FindOpening(p);
+            break;
+        case T_SYMBOL:
+            PlaceSymbol(p);
+            break;
+    }
+    ShowMove();
+    GhostShow();
+}
+
+static void
+ToolMove(FPt *p)
+{
+    FPt q = *p, r, n;
+    WWFixedAsDWord d;
+    Wall *w;
+
+    switch (curTool) {
+        case T_LINE: case T_PIPE: case T_DIM: case T_ROW: case T_SLOPE: case T_PATH:
+            SnapPoint(&q, &p0, (opts & OP_ORTHO) != 0);
+            break;
+        case T_RECT: case T_OVAL: case T_HOUSE:
+            SnapPoint(&q, NULL, FALSE);
+            break;
+        case T_POLY:
+            PolySnap(&q);
+            break;
+        case T_FREE:
+        case T_CURVE:
+            FreePoint(&q);
+            return;
+        case T_GATE:
+            if (hitWall == MAXWALL) return;
+            /* Mausseite = Aufschlagseite, Mauslage = freies Ende */
+            w = &walls[hitWall];
+            Along(&r, &w->a, &w->u, hitPos);
+            r.x = q.x - r.x;
+            r.y = q.y - r.y;
+            n.x = -(sdword) w->u.y;
+            n.y = w->u.x;
+            doorSide = ((sdword) Dot(&r, &n) < 0) ? -1 : 1;
+            d = Dot(&r, &w->u);
+            if (AbsW(d) > MakeWWFixed(4)) doorHinge = ((sdword) d > 0) ? 1 : -1;
+            break;
+        case T_SYMBOL:
+            PlaceSymbol(&q);
+            break;
+        default:
+            return;                             /* Klick-Werkzeuge */
+    }
+    /* nur neu zeichnen, wenn sich etwas bewegt hat */
+    if (curTool != T_GATE && curTool != T_SYMBOL && q.x == p1.x && q.y == p1.y) return;
+    p1 = q;
+    GhostHide();
+    ShowMove();
+    GhostShow();
+}
+
+/***********************************************************************
+ *              Make-Rahmen
+ ***********************************************************************
+ * Jeder Zug wird mit einem Schritt "Rueckgaengig" zurueckgenommen; zum
+ * Schluss kommt das Neue in seine Ebene (LY_...).
+ ***********************************************************************/
+static void
+Begin(word undo)
+{
+    /* der Titel fuer das Menue Bearbeiten steht in einem eigenen Chunk */
+    static const optr titles[NTOOLS] = {
+        NullOptr, @UndoLine, @UndoGate, @UndoHouse, @UndoPipe, @UndoSlope,
+        @UndoArea, @UndoArea, @UndoArea, @UndoArea, @UndoArea,
+        @UndoPath, @UndoPath, @UndoSymbol, @UndoRow, @UndoLabel, @UndoDim, @UndoLevel
+    };
+    UndoBegin(titles[undo]);
+    Deselect();
+    MakeBegin();
+}
+
+static void
+End(word layer)
+{
+    MakeEnd();
+    if (layer < LY_TEXT) SinkNew(layer);
+    UndoEnd();
+}
+
+/* Vieleck in poly[] als Flaeche einsetzen, auf Wunsch mit Namen */
+static void
+MakeArea(word kind, dword size)
+{
+    word i;
+    FPt  c, lo, hi;
+    char buf[80];
+    Boolean ok, m2;
+    optr o;
+
+    Begin(curTool);
+    ok = AddArea(kind, MARK_AREA, size);
+    if (ok && (opts & OP_LABEL)) {
+        /* Name in die Mitte des umschliessenden Rechtecks */
+        lo = hi = poly[0];
+        for (i = 1; i < nPoly; i++) {
+            if ((sdword) poly[i].x < (sdword) lo.x) lo.x = poly[i].x;
+            if ((sdword) poly[i].y < (sdword) lo.y) lo.y = poly[i].y;
+            if ((sdword) poly[i].x > (sdword) hi.x) hi.x = poly[i].x;
+            if ((sdword) poly[i].y > (sdword) hi.y) hi.y = poly[i].y;
+        }
+        Middle(&c, &lo, &hi);
+        o = LastChild();
+        i = 0;
+        if (o && MarkOf(o, &i) == MARK_AREA && ObjectName(o, MARK_AREA, i, buf, &m2))
+            AddNameLabel(&c, buf, m2);
+    }
+    End(LY_AREA);
+}
+
+/* Vieleck fertig */
+static void
+ClosePoly(void)
+{
+    GhostHide();
+    polyOn = FALSE;
+    if (nPoly >= 3) MakeArea(areaKind, 0);
+    nPoly = 0;
+    Deselect();
+    Refresh();
+    StatusHint();
+}
+
+/***********************************************************************
+ *              Finish
+ ***********************************************************************
+ * ZWECK:       Objekte des Zugs erzeugen. Danach ist nichts markiert,
+ *              damit man gleich weiterzeichnen kann und die Griffe nicht
+ *              ueber dem Plan liegen.
+ * RUECKGABE:   TRUE: das Mass in der Statuszeile stehen lassen
+ ***********************************************************************/
+static Boolean
+Finish(void)
+{
+    static const FPt ux = { 0x10000, 0 };
+    WWFixedAsDWord len, w, h;
+    FPt   u, c;
+    char  buf[80];
+    Boolean m2;
+    word  mark, id;
+    optr  o;
+
+    if (curTool == T_POLY) {
+        if (nPoly > 2 && p1.x == poly[0].x && p1.y == poly[0].y) {
+            ClosePoly();
+            return TRUE;
+        }
+        if (nPoly < MAXPOLY && Direction(&poly[nPoly - 1], &p1, &u, &len)) poly[nPoly++] = p1;
+        GhostHide();
+        ShowMove();                             /* dragging ist schon FALSE */
+        GhostShow();
+        return TRUE;
+    }
+    GhostHide();
+    w = AbsW(p1.x - p0.x);
+    h = AbsW(p1.y - p0.y);
+    Middle(&c, &p0, &p1);
+    switch (curTool) {
+        case T_LINE:
+            if (!Direction(&p0, &p1, &u, &len)) return FALSE;
+            Begin(curTool);
+            AddLine(&p0, &p1, &lineTab[lineKind], MARK_LINE, lineKind);
+            End(LY_BUILT);
+            lastEnd = p1;
+            haveLast = TRUE;
+            return TRUE;
+        case T_PIPE:
+            if (!Direction(&p0, &p1, &u, &len)) return FALSE;
+            Begin(curTool);
+            AddLine(&p0, &p1, &pipeTab[pipeKind], MARK_PIPE, pipeKind);
+            End(LY_BUILT);
+            return TRUE;
+        case T_SLOPE:
+            if (!Direction(&p0, &p1, &u, &len)) return FALSE;
+            Begin(curTool);
+            AddSlope(&p0, &p1);
+            End(LY_BUILT);
+            return TRUE;
+        case T_DIM:
+            if (!Direction(&p0, &p1, &u, &len)) return FALSE;
+            Begin(curTool);
+            AddDimension(&p0, &p1);
+            End(LY_TEXT);
+            return TRUE;
+        case T_GATE:
+            if (hitWall == MAXWALL) { Tell(@StrNoLine); return FALSE; }
+            Begin(curTool);
+            AddOpening();
+            End(LY_BUILT);
+            return TRUE;
+        case T_HOUSE:
+            if (w < MakeWWFixed(4) || h < MakeWWFixed(4)) return FALSE;
+            Begin(curTool);
+            AddHouse(houseKind, &c, 0, w, h, MARK_HOUSE);
+            End(LY_BUILT);
+            return TRUE;
+        case T_RECT:
+        case T_OVAL:
+            if (w < MakeWWFixed(2) || h < MakeWWFixed(2)) return FALSE;
+            if (curTool == T_RECT) RectPoly(&c, (FPt *) &ux, w, h);
+            else                   OvalPoly(&c, (FPt *) &ux, w, h, 40);
+            MakeArea(areaKind, 0);
+            return TRUE;
+        case T_FREE:
+            if (nPoly < 5) return FALSE;
+            SmoothPoly(TRUE, 3);
+            MakeArea(areaKind, 0);
+            return FALSE;
+        case T_PATH:
+            if (!Direction(&p0, &p1, &u, &len)) return FALSE;
+            w = PtFromMm(pathMm);
+            PathPoly(&p0, &p1, &u, w);
+            MakeArea(pathKind, (len >> 13) * (w >> 13));
+            pathEnd = p1;
+            havePath = TRUE;
+            return TRUE;
+        case T_CURVE:
+            if (nPoly < 3) return FALSE;
+            pathEnd = poly[nPoly - 1];
+            havePath = TRUE;
+            SmoothPoly(FALSE, 3);
+            w = PtFromMm(pathMm);
+            len = CurvePoly(w);
+            MakeArea(pathKind, (len >> 13) * (w >> 13));
+            PutLen(PutField(buf, @StrWords, 0), MmFromPt(len));
+            Status(buf);
+            return TRUE;
+        case T_FILL:
+            if (!FacePoly(&p0)) { Tell(@StrNotClosed); return FALSE; }
+            UndoBegin(@UndoArea);
+            Deselect();
+            MakeBegin();
+            AddArea(areaKind, MARK_AREA, 0);
+            MakeEnd();
+            LowerSelected();                    /* Grundflaeche: ganz hinten */
+            UndoEnd();
+            return FALSE;
+        case T_SYMBOL:
+            Begin(curTool);
+            InsertSymbol(symId, &symPos, symAngle, PtFromMm((sdword) symW * 10),
+                         PtFromMm((sdword) symH * 10), MARK_SYMBOL, symId);
+            End(LY_PLANT);
+            return TRUE;
+        case T_ROW:
+            if (!Direction(&p0, &p1, &u, &len)) return FALSE;
+            Begin(curTool);
+            AddRow(&p0, &p1);
+            End(LY_PLANT);
+            return TRUE;
+        case T_LABEL:
+            o = FindObject(&p0, &mark, &id);
+            if (!o || !ObjectName(o, mark, id, buf, &m2)) { Tell(@StrNoObject); return FALSE; }
+            Begin(curTool);
+            AddNameLabel(&p0, buf, m2);
+            End(LY_TEXT);
+            return FALSE;
+        case T_LEVEL:
+            Begin(curTool);
+            AddLevel(&p0);
+            End(LY_TEXT);
+            return FALSE;
+    }
+    return FALSE;
+}
+
+static void
+ToolEnd(void)
+{
+    if (!Finish()) StatusHint();
+    if (polyOn) return;                         /* es kommen noch Ecken */
+    Deselect();
+    Refresh();
+}
+
+/***********************************************************************
+ *              Maus im Zeichenblatt
+ ***********************************************************************
+ * Ist ein Werkzeug der Leiste Garten gewaehlt, bleibt die Maus bei uns;
+ * sonst bekommt sie die GrObj-Bibliothek wie in GeoDraw.
+ ***********************************************************************/
+static void
+MousePoint(LargeMouseData *md, FPt *p)
+{
+    p->x = ((dword) md->LMD_location.PDF_x.DWF_int << 16) | md->LMD_location.PDF_x.DWF_frac;
+    p->y = ((dword) md->LMD_location.PDF_y.DWF_int << 16) | md->LMD_location.PDF_y.DWF_frac;
+}
+
+@method GBodyClass, MSG_META_LARGE_START_SELECT
+{
+    FPt p;
+
+    if (curTool == T_NONE) { @callsuper(); return; }
+    MousePoint(largeMouseDataStruct, &p);
+    gBody = oself;
+    gScale = pself->GBI_scale;
+    @call self::MSG_VIS_GRAB_LARGE_MOUSE();
+    @call self::MSG_GB_GRAB_TARGET_FOCUS();
+    dragging = TRUE;
+    ToolStart(&p);
+    retVal->flags = MRF_PROCESSED;
+}
+
+@method GBodyClass, MSG_META_LARGE_PTR
+{
+    FPt p;
+
+    if (curTool == T_NONE) { @callsuper(); return; }
+    if (dragging) {
+        MousePoint(largeMouseDataStruct, &p);
+        ToolMove(&p);
+    }
+    retVal->flags = MRF_PROCESSED | MRF_CLEAR_POINTER_IMAGE;
+}
+
+@method GBodyClass, MSG_META_LARGE_DRAG_SELECT
+{
+    if (curTool == T_NONE) { @callsuper(); return; }
+    retVal->flags = MRF_PROCESSED;
+}
+
+@method GBodyClass, MSG_META_LARGE_END_SELECT
+{
+    if (curTool == T_NONE) { @callsuper(); return; }
+    if (dragging) {
+        dragging = FALSE;
+        @call self::MSG_VIS_RELEASE_MOUSE();
+        ToolEnd();
+    }
+    retVal->flags = MRF_PROCESSED;
+}
+
+/***********************************************************************
+ *              Werkzeug wechseln
+ ***********************************************************************
+ * ZWECK:       Garten-Werkzeug einschalten (T_NONE = aus). Leiste und
+ *              Menue zeigen dann dasselbe Werkzeug; GeoDraw steht solange
+ *              auf dem Zeiger.
+ ***********************************************************************/
+static void
+SetTool(word t)
+{
+    if (dragging) {
+        GhostHide();
+        dragging = FALSE;
+        if (gBody) @call gBody::MSG_VIS_RELEASE_MOUSE();
+    }
+    DropPoly();
+    curTool = t;
+    if (t != T_NONE) {
+        toolBusy = TRUE;                        /* GHeadClass soll schweigen */
+        @call GDHead::MSG_GH_SET_CURRENT_TOOL((ClassStruct *) &PointerClass, 0);
+        toolBusy = FALSE;
+        @send GPToolList2::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(t, FALSE);
+    } else {
+        @send GPToolList2::MSG_GEN_ITEM_GROUP_SET_NONE_SELECTED(FALSE);
+    }
+    @send GBarBorder::MSG_GBR_REFRESH();
+    @send GBarArea::MSG_GBR_REFRESH();
+    @send GBarPlant::MSG_GBR_REFRESH();
+    @send GBarText::MSG_GBR_REFRESH();
+    StatusHint();
+}
+
+/* Esc bricht ab: erst ein angefangenes Vieleck, sonst zurueck zum GeoDraw-
+ * Zeiger. Die Eingabetaste schliesst das Vieleck. */
+@method GBodyClass, MSG_META_KBD_CHAR
+{
+    if (curTool != T_NONE && (flags & CF_FIRST_PRESS) && (character & 0xff) == VC_ESCAPE) {
+        if (polyOn) { DropPoly(); StatusHint(); }
+        else SetTool(T_NONE);
+        return;
+    }
+    if (polyOn && !dragging && (flags & CF_FIRST_PRESS) && (character & 0xff) == VC_ENTER) {
+        ClosePoly();
+        return;
+    }
+    @callsuper();
+}
+
+/* Der Benutzer waehlt ein GeoDraw-Werkzeug: unseres ausschalten */
+@method GHeadClass, MSG_GH_SET_CURRENT_TOOL
+{
+    @callsuper();
+    if (!toolBusy && curTool != T_NONE) SetTool(T_NONE);
+}
+
+#pragma code_seg()

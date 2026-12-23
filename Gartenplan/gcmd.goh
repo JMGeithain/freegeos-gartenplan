@@ -1,0 +1,641 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  DATEI:     gcmd.goh  -  Befehle aus Menue und Leiste "Garten" und
+ *                          aus den Dialogen (Prozess-Thread)
+ *
+ *  SPDX-License-Identifier: Apache-2.0
+ *  2026 (c) Johannes Moeller, Syhra
+ *
+ ***********************************************************************/
+
+#pragma code_seg("CmdCode")
+
+/***********************************************************************
+ *              Werkzeug und Vorgaben
+ ***********************************************************************/
+@method GProcessClass, MSG_GP_SET_TOOL
+{
+    SetTool((numSelections == 0) ? T_NONE : selection);
+}
+
+/* Wer eine Art waehlt, will damit zeichnen: Ist gerade kein passendes
+ * Werkzeug aktiv, das uebliche einschalten */
+static void _near
+UseTool(word first, word last, word t, word preset)
+{
+    if (gBody && (curTool < first || curTool > last)) SetTool(t);
+    StatusPreset(preset, (curTool >= first && curTool <= last) ? curTool : t);
+}
+
+@method GProcessClass, MSG_GP_SET_LINE
+{
+    lineKind = selection;
+    UseTool(T_LINE, T_LINE, T_LINE, 0);
+}
+
+@method GProcessClass, MSG_GP_SET_GATE_KIND
+{
+    gateKind = selection;
+    UseTool(T_GATE, T_GATE, T_GATE, 1);
+}
+
+@method GProcessClass, MSG_GP_SET_GATE_WIDTH
+{
+    gateMm = selection;
+    UseTool(T_GATE, T_GATE, T_GATE, 1);
+}
+
+@method GProcessClass, MSG_GP_SET_HOUSE
+{
+    houseKind = selection;
+    UseTool(T_HOUSE, T_HOUSE, T_HOUSE, 2);
+}
+
+@method GProcessClass, MSG_GP_SET_PIPE
+{
+    pipeKind = selection;
+    UseTool(T_PIPE, T_PIPE, T_PIPE, 3);
+}
+
+@method GProcessClass, MSG_GP_SET_AREA
+{
+    areaKind = selection;
+    UseTool(T_RECT, T_FILL, T_RECT, 4);
+}
+
+@method GProcessClass, MSG_GP_SET_PATH
+{
+    pathKind = selection;
+    UseTool(T_PATH, T_CURVE, T_PATH, 5);
+}
+
+@method GProcessClass, MSG_GP_SET_PATH_WIDTH
+{
+    pathMm = selection;
+    UseTool(T_PATH, T_CURVE, T_PATH, 5);
+}
+
+@method GProcessClass, MSG_GP_SET_SPACING
+{
+    rowCm = selection;
+    UseTool(T_ROW, T_ROW, T_ROW, 6);
+}
+
+@method GProcessClass, MSG_GP_SET_LEVEL
+{
+    levelCm = (sword) IntegerOf(value);
+    UseTool(T_LEVEL, T_LEVEL, T_LEVEL, 7);
+}
+
+@method GProcessClass, MSG_GP_SET_SLOPE
+{
+    slopeCm = IntegerOf(value);
+    UseTool(T_SLOPE, T_SLOPE, T_SLOPE, 8);
+}
+
+/***********************************************************************
+ *              Einstellungen des Plans
+ ***********************************************************************/
+
+/* Massstab, Gitter, Einrasten und Vorgaben gibt es im Menue und in der
+ * Leiste: beide auf denselben Stand bringen */
+static void _near
+SyncSettings(void)
+{
+    @send GPScaleList::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(gScale, FALSE);
+    @send GPGridList::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(gridMm, FALSE);
+    @send GPSnapList::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(snapMm, FALSE);
+    @send GPOptList::MSG_GEN_BOOLEAN_GROUP_SET_GROUP_STATE(opts, 0);
+    @send GBarSetPlan::MSG_GBR_REFRESH();
+}
+
+@method GProcessClass, MSG_GP_SET_SNAP
+{
+    snapMm = selection;
+    SyncSettings();
+}
+
+@method GProcessClass, MSG_GP_SET_OPTS
+{
+    opts = selectedBooleans;
+    SyncSettings();
+}
+
+/* Gitter des Lineals nach gridMm und Massstab stellen */
+static void _near
+UpdateGrid(void)
+{
+    optr ruler;
+
+    if (!gBody) return;
+    ruler = ConstructOptr(OptrToHandle(gBody), OptrToChunk(@GHorizRuler));
+    if (gridMm) {
+        @call ruler::MSG_VIS_RULER_SET_GRID_SPACING(PtFromMm(gridMm));
+        @call ruler::MSG_VIS_RULER_SHOW_GRID();
+    } else {
+        @call ruler::MSG_VIS_RULER_HIDE_GRID();
+    }
+    @call gBody::MSG_GB_INVALIDATE();
+}
+
+@method GProcessClass, MSG_GP_SET_GRID
+{
+    gridMm = selection;
+    UpdateGrid();
+    SyncSettings();
+}
+
+static void _near
+StoreScale(word s)
+{
+    ObjLockObjBlock(OptrToHandle(gBody));
+    ((GBodyInstance *) ObjDerefVis(gBody))->GBI_scale = s;
+    ObjMarkDirty(gBody);
+    MemUnlock(OptrToHandle(gBody));
+}
+
+static word _near
+ReadScale(void)
+{
+    word s;
+
+    ObjLockObjBlock(OptrToHandle(gBody));
+    s = ((GBodyInstance *) ObjDerefVis(gBody))->GBI_scale;
+    MemUnlock(OptrToHandle(gBody));
+    return s;
+}
+
+/***********************************************************************
+ *              MSG_GP_SET_SCALE
+ ***********************************************************************
+ * ZWECK:       Massstab des aktiven Plans aendern; auf Wunsch wird
+ *              die vorhandene Zeichnung umgerechnet.
+ ***********************************************************************/
+@method GProcessClass, MSG_GP_SET_SCALE
+{
+    word old, ans;
+    FPt  lo, hi;
+
+    if (!gBody) return;
+    old = ReadScale();
+    if (old == selection) return;
+    DropPoly();
+    if (PlanBounds(&lo, &hi)) {
+        MemLock(OptrToHandle(@StrRescale));
+        ans = UserStandardDialog(0, 0, 0, 0, LMemDeref(@StrRescale),
+                                 (CDT_QUESTION << CDBF_DIALOG_TYPE_OFFSET) |
+                                 (GIT_AFFIRMATION << CDBF_INTERACTION_TYPE_OFFSET));
+        MemUnlock(OptrToHandle(@StrRescale));
+        if (ans == IC_YES) {
+            RescaleAll(old, selection);
+        } else if (ans != IC_NO) {
+            SyncSettings();
+            return;
+        }
+    }
+    /* Fruehere Schritte passen nicht mehr zum neuen Massstab: Merkliste
+     * von "Rueckgaengig" leeren */
+    @call process::MSG_GEN_PROCESS_UNDO_FLUSH_ACTIONS();
+    gScale = selection;
+    haveLast = havePath = FALSE;
+    StoreScale(selection);
+    UpdateFrame();
+    UpdateGrid();
+    SyncSettings();
+}
+
+/* ein anderes Dokument ist aktiv: seinen Massstab anzeigen */
+@method GProcessClass, MSG_GP_SYNC_UI
+{
+    if (!gBody) return;
+    gScale = ReadScale();
+    SyncSettings();
+    @send GPUNorth::MSG_GEN_VALUE_SET_INTEGER_VALUE(ReadNorth(), FALSE);
+    StatusHint();
+}
+
+/***********************************************************************
+ *              Nach Mass
+ ***********************************************************************/
+
+/* Mitte des sichtbaren Ausschnitts, eingerastet */
+static void _near
+VisibleCenter(FPt *c)
+{
+    GStateHandle gs = @call gBody::MSG_GB_CREATE_GSTATE();
+    RectDWord r;
+
+    r.RD_left = r.RD_top = 0;
+    r.RD_right = DEF_WIDTH;
+    r.RD_bottom = DEF_HEIGHT;
+    if (gs) {
+        GrGetWinBoundsDWord(gs, &r);
+        GrDestroyState(gs);
+    }
+    c->x = MakeWWFixed((sword) ((r.RD_left + r.RD_right) / 2));
+    c->y = MakeWWFixed((sword) ((r.RD_top + r.RD_bottom) / 2));
+    c->x = PtFromMm(SnapMm(MmFromPt(c->x)));
+    c->y = PtFromMm(SnapMm(MmFromPt(c->y)));
+}
+
+/* ganzzahligen Wert eines GenValue holen */
+static word _near
+GetValue(optr v)
+{
+    return IntegerOf(@call v::MSG_GEN_VALUE_GET_VALUE());
+}
+
+@method GProcessClass, MSG_GP_OPEN_EXACT
+{
+    @call GPExactDialog::MSG_GEN_INTERACTION_INITIATE();
+}
+
+@method GProcessClass, MSG_GP_OPEN_LINE
+{
+    @call GPLineDialog::MSG_GEN_INTERACTION_INITIATE();
+}
+
+@method GProcessClass, MSG_GP_OPEN_LEVEL
+{
+    @call GPLevelDialog::MSG_GEN_INTERACTION_INITIATE();
+}
+
+@method GProcessClass, MSG_GP_EXACT_APPLY
+{
+    word what, ang, i, layer = LY_AREA;
+    WWFixedAsDWord w, h;
+    FPt  c, u;
+
+    if (!gBody) return;
+    DropPoly();
+    what = @call GPXWhat::MSG_GEN_ITEM_GROUP_GET_SELECTION();
+    w = PtFromMm((sdword) GetValue(@GPXWidth) * 10);
+    h = PtFromMm((sdword) GetValue(@GPXDepth) * 10);
+    ang = GetValue(@GPXAngle);
+    if (w < 0x20000 || h < 0x20000 || w > MakeWWFixed(3800) || h > MakeWWFixed(3800)) {
+        Tell(@StrSmall);
+        return;
+    }
+    VisibleCenter(&c);
+    u.x = GrQuickCosine(MakeWWFixed(ang));
+    u.y = GrQuickSine(MakeWWFixed(ang));
+    UndoBegin((what == 0) ? @UndoLine : (what == 1) ? @UndoHouse : @UndoArea);
+    Deselect();
+    MakeBegin();
+    switch (what) {
+        case 0:
+            RectPoly(&c, &u, w, h);
+            for (i = 0; i < 4; i++)
+                AddLine(&poly[i], &poly[(i + 1) & 3], &lineTab[LK_BORDER], MARK_LINE, LK_BORDER);
+            layer = LY_BUILT;
+            break;
+        case 1:
+            AddHouse(houseKind, &c, ang, w, h, MARK_HOUSE);
+            layer = LY_BUILT;
+            break;
+        case 2:
+            RectPoly(&c, &u, w, h);
+            AddArea(areaKind, MARK_AREA, 0);
+            break;
+        default:
+            OvalPoly(&c, &u, w, h, 40);
+            AddArea(areaKind, MARK_AREA, 0);
+            break;
+    }
+    MakeEnd();
+    SinkNew(layer);
+    UndoEnd();
+    nPoly = 0;
+    Refresh();
+}
+
+@method GProcessClass, MSG_GP_LINE_APPLY
+{
+    static const sbyte dirX[4] = { 1, 0, -1, 0 }, dirY[4] = { 0, 1, 0, -1 };
+    WWFixedAsDWord ang, len;
+    word dir;
+    FPt a, b, u;
+
+    if (!gBody) return;
+    DropPoly();
+    len = PtFromMm((sdword) GetValue(@GPLLength) * 10);
+    if (len < 0x10000 || len > MakeWWFixed(6000)) { Tell(@StrSmall); return; }
+    dir = @call GPLDir::MSG_GEN_ITEM_GROUP_GET_SELECTION();
+    if (dir < 4) {
+        u.x = MakeWWFixed(dirX[dir]);
+        u.y = MakeWWFixed(dirY[dir]);
+    } else {
+        ang = @call GPLAngle::MSG_GEN_VALUE_GET_VALUE();
+        u.x = GrQuickCosine(ang);
+        u.y = -(sdword) GrQuickSine(ang);       /* auf dem Blatt geht y abwaerts */
+    }
+    if (haveLast) a = lastEnd; else VisibleCenter(&a);
+    Along(&b, &a, &u, len);
+    UndoBegin(@UndoLine);
+    Deselect();
+    MakeBegin();
+    AddLine(&a, &b, &lineTab[lineKind], MARK_LINE, lineKind);
+    MakeEnd();
+    SinkNew(LY_BUILT);
+    UndoEnd();
+    Refresh();
+    lastEnd = b;
+    haveLast = TRUE;
+}
+
+/***********************************************************************
+ *              Katalog
+ ***********************************************************************/
+
+/* Stueck waehlen: uebliche Groesse uebernehmen, Werkzeug einschalten */
+static void _near
+SelectSymbol(word id, Boolean tool)
+{
+    char buf[80], *p;
+
+    symId = id;
+    symW = syms[id].w;
+    symH = syms[id].h;
+    @call GPYWidth::MSG_GEN_VALUE_SET_INTEGER_VALUE(symW, FALSE);
+    @call GPYDepth::MSG_GEN_VALUE_SET_INTEGER_VALUE(symH, FALSE);
+    @send GPYPreview::MSG_GV_SHOW(symId, symW, symH);
+    p = PutField(buf, @StrSyms, id);
+    if (id < N_PLANT) PutField(PutS(p, ": "), @StrInfo, id);
+    @call GPYInfo::MSG_GEN_REPLACE_VIS_MONIKER_TEXT(buf, VUM_NOW);
+    if (!tool || !gBody) return;
+    /* beim Werkzeug Reihe bleiben, sonst einzeln einsetzen */
+    if (curTool == T_ROW) StatusHint();
+    else SetTool(T_SYMBOL);
+}
+
+/* Fenster zeigen und gleich das passende Werkzeug nehmen */
+@method GProcessClass, MSG_GP_OPEN_SYM
+{
+    @call GPSymDialog::MSG_GEN_INTERACTION_INITIATE();
+    if (gBody && curTool != T_ROW) SetTool(T_SYMBOL);
+}
+
+@method GProcessClass, MSG_GP_SET_CATEGORY
+{
+    word n, first;
+
+    symCat = selection;
+    first = CatStart(symCat, &n);
+    @call GPYList::MSG_GEN_DYNAMIC_LIST_INITIALIZE(n);
+    @call GPYList::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(0, FALSE);
+    SelectSymbol(first, TRUE);
+}
+
+/* die Liste fragt nach dem Namen einer Zeile */
+@method GProcessClass, MSG_GP_SYM_QUERY
+{
+    word n;
+    char buf[40];
+
+    PutField(buf, @StrSyms, CatStart(symCat, &n) + item);
+    @call list::MSG_GEN_DYNAMIC_LIST_REPLACE_ITEM_TEXT(item, buf);
+}
+
+@method GProcessClass, MSG_GP_SET_SYMBOL
+{
+    word n, first = CatStart(symCat, &n);
+
+    if (selection < n) SelectSymbol(first + selection, TRUE);
+}
+
+@method GProcessClass, MSG_GP_SET_ROT { symRot = selection; }
+
+@method GProcessClass, MSG_GP_SET_SYM_W
+{
+    symW = IntegerOf(value);
+    @send GPYPreview::MSG_GV_SHOW(symId, symW, symH);
+}
+
+@method GProcessClass, MSG_GP_SET_SYM_H
+{
+    symH = IntegerOf(value);
+    @send GPYPreview::MSG_GV_SHOW(symId, symW, symH);
+}
+
+/***********************************************************************
+ *              Sonne und Schatten
+ ***********************************************************************/
+@method GProcessClass, MSG_GP_OPEN_SUN
+{
+    @call GPSunDialog::MSG_GEN_INTERACTION_INITIATE();
+}
+
+@method GProcessClass, MSG_GP_SUN_APPLY
+{
+    word month, hour, minute, north, n;
+    char buf[120], *p;
+
+    if (!gBody) return;
+    DropPoly();
+    month = @call GPUMonth::MSG_GEN_ITEM_GROUP_GET_SELECTION();
+    if (month < 1 || month > 12) month = 6;
+    hour = GetValue(@GPUHour);
+    minute = GetValue(@GPUMinute);
+    north = GetValue(@GPUNorth);
+    if (north != ReadNorth()) {
+        StoreNorth(north);
+        UpdateFrame();                          /* Nordpfeil mitdrehen */
+    }
+    if (!SunPosition(month, hour * 60 + minute, GetValue(@GPULat))) {
+        Tell(@StrLowSun);
+        return;
+    }
+    @call application::MSG_GEN_APPLICATION_MARK_BUSY();
+    n = MakeShadows(north);
+    @call application::MSG_GEN_APPLICATION_MARK_NOT_BUSY();
+    if (!n) { Tell(@StrNoShadow); return; }
+    /* "Schatten am 21.6., 15:00 Uhr, Sonne 50 Grad hoch: 12 Schatten" */
+    p = PutField(buf, @StrSun, 0);
+    p = PutS(PutN(p, month, 1), ".");
+    p = PutField(p, @StrSun, 1);
+    p = PutS(PutN(p, hour, 1), ":");
+    p = PutN(p, minute, 2);
+    p = PutField(p, @StrSun, 2);
+    p = PutN(p, IntegerOf(GrQuickArcSine(sunUp, 1) + 0x8000), 1);
+    p = PutField(p, @StrSun, 3);
+    p = PutN(p, n, 1);
+    PutField(p, @StrSun, 4);
+    Status(buf);
+}
+
+@method GProcessClass, MSG_GP_SUN_CLEAR
+{
+    if (gBody) ClearShadows();
+}
+
+/***********************************************************************
+ *              Liste und Grenzabstaende
+ ***********************************************************************/
+static void _near
+Report(Boolean check)
+{
+    MemHandle mh;
+    char *p;
+
+    if (!gBody) return;
+    @call application::MSG_GEN_APPLICATION_MARK_BUSY();
+    mh = MemAlloc(REPORT_MAX, HF_SWAPABLE | HF_SHARABLE, HAF_LOCK);
+    p = MemDeref(mh);
+    if (check) CheckBorders(p, GetValue(@GPILow), GetValue(@GPIHigh));
+    else       BuildList(p);
+    @call GPIText::MSG_VIS_TEXT_REPLACE_ALL_PTR(p, 0);
+    @call GPIText::MSG_VIS_TEXT_SELECT_START();         /* Anfang zeigen */
+    MemFree(mh);
+    @call application::MSG_GEN_APPLICATION_MARK_NOT_BUSY();
+    @call GPReportDialog::MSG_GEN_INTERACTION_INITIATE();
+}
+
+@method GProcessClass, MSG_GP_LIST  { Report(FALSE); }
+@method GProcessClass, MSG_GP_CHECK { Report(TRUE); }
+
+/***********************************************************************
+ *              Plan einrichten
+ ***********************************************************************/
+
+/* Eingabefeld lesen, hoechstens max - 1 Zeichen */
+static void _near
+GetField(optr field, char *buf, word max)
+{
+    *buf = 0;
+    if (@call field::MSG_VIS_TEXT_GET_TEXT_SIZE() < max)
+        @call field::MSG_VIS_TEXT_GET_ALL_PTR(buf);
+}
+
+/* Planangabe i vom Blatt in das Eingabefeld uebernehmen */
+static void _near
+ShowField(optr field, word i)
+{
+    char buf[FIELD_LEN];
+
+    ReadFrameText(FR_DATA + i, buf, FIELD_LEN);
+    @call field::MSG_VIS_TEXT_REPLACE_ALL_PTR(buf, 0);
+}
+
+/* Dialog oeffnen: Angaben zeigen, die schon auf dem Plan stehen */
+@method GProcessClass, MSG_GP_OPEN_FRAME
+{
+    TimerDateAndTime now;
+    char buf[TITLE_LEN], *p;
+    word w, h, i, fo;
+
+    if (!gBody) return;
+    fo = ReadFrame(&w, &h);
+    if (fo & FO_ANY) {
+        for (i = 0; i < 4; i++)
+            if (paper[i][0] == w && paper[i][1] == h)
+                @call GPFFormat::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(i, FALSE);
+        @call GPFOpts::MSG_GEN_BOOLEAN_GROUP_SET_GROUP_STATE(fo & ~FO_ANY, 0);
+        ReadFrameText(FR_TITLE, buf, TITLE_LEN);
+        if (*buf) @call GPFTitle::MSG_VIS_TEXT_REPLACE_ALL_PTR(buf, 0);
+        ShowField(@GPFObject, 0);
+        ShowField(@GPFOwner, 1);
+        ShowField(@GPFNumber, 2);
+        ShowField(@GPFAuthor, 3);
+        ShowField(@GPFDate, 4);
+    } else {
+        /* neuer Plan: heutiges Datum vorschlagen */
+        TimerGetDateAndTime(&now);
+        p = PutS(PutN(buf, now.TDAT_day, 2), ".");
+        p = PutS(PutN(p, now.TDAT_month, 2), ".");
+        PutN(p, now.TDAT_year, 4);
+        @call GPFDate::MSG_VIS_TEXT_REPLACE_ALL_PTR(buf, 0);
+    }
+    @call GPFrameDialog::MSG_GEN_INTERACTION_INITIATE();
+}
+
+@method GProcessClass, MSG_GP_FRAME_APPLY
+{
+    char title[TITLE_LEN], data[FR_NDATA][FIELD_LEN];
+    word fmt, fo;
+
+    if (!gBody) return;
+    fmt = @call GPFFormat::MSG_GEN_ITEM_GROUP_GET_SELECTION();
+    fo = @call GPFOpts::MSG_GEN_BOOLEAN_GROUP_GET_SELECTED_BOOLEANS();
+    GetField(@GPFTitle, title, TITLE_LEN);
+    GetField(@GPFObject, data[0], FIELD_LEN);
+    GetField(@GPFOwner, data[1], FIELD_LEN);
+    GetField(@GPFNumber, data[2], FIELD_LEN);
+    GetField(@GPFAuthor, data[3], FIELD_LEN);
+    GetField(@GPFDate, data[4], FIELD_LEN);
+    ScaleText(data[FR_SCALE]);
+    if (fmt > 3) fmt = 0;
+    @call application::MSG_GEN_APPLICATION_MARK_BUSY();
+    SetupFrame(fmt, fo, title, data);
+    @call application::MSG_GEN_APPLICATION_MARK_NOT_BUSY();
+}
+
+/***********************************************************************
+ *              Legende, Drehen, Zentrieren, Markieren
+ ***********************************************************************/
+@method GProcessClass, MSG_GP_LEGEND
+{
+    if (gBody && !RefreshLegend()) Tell(@StrNoFrame);
+}
+
+/* Beides laesst sich nicht mit "Rueckgaengig" zuruecknehmen, aber von
+ * Hand: viermal drehen ergibt die alte Lage. */
+@method GProcessClass, MSG_GP_ROTATE
+{
+    Layout y;
+    FPt    c;
+    word   n;
+
+    if (!gBody) return;
+    DropPoly();
+    @call process::MSG_GEN_PROCESS_UNDO_FLUSH_ACTIONS();
+    DrawCenter(&c, &y);
+    RotatePlan(&c);
+    n = (ReadNorth() + 90) % 360;               /* Norden dreht sich mit */
+    StoreNorth(n);
+    @send GPUNorth::MSG_GEN_VALUE_SET_INTEGER_VALUE(n, FALSE);
+    UpdateFrame();
+}
+
+@method GProcessClass, MSG_GP_CENTER
+{
+    if (!gBody) return;
+    DropPoly();
+    @call process::MSG_GEN_PROCESS_UNDO_FLUSH_ACTIONS();
+    Deselect();
+    CenterPlan(TRUE);
+}
+
+/* alles markieren ausser Plankopf und Legende */
+@method GProcessClass, MSG_GP_SELECT_PLAN
+{
+    optr o;
+    word id;
+
+    if (!gBody) return;
+    SetTool(T_NONE);
+    Deselect();
+    for (o = FirstChild(gBody, FALSE); o; o = NextChild(o))
+        if (!Fixed(MarkOf(o, &id))) @call o::MSG_GO_BECOME_SELECTED(HUM_NOW);
+}
+
+/***********************************************************************
+ *              Programmstart
+ ***********************************************************************/
+
+/* Symbol der Dokumente eintragen, damit der GeoManager sie mit Bild
+ * zeigt */
+@method GProcessClass, MSG_GEN_PROCESS_OPEN_APPLICATION
+{
+    word n;
+
+    TokenDefineToken(TOKEN_CHARS('G', 'A', 'R', 'D'), MANUF_ID, @GDocMonikerList, 0);
+    @callsuper();
+    CatStart(0, &n);
+    @call GPYList::MSG_GEN_DYNAMIC_LIST_INITIALIZE(n);
+    @call GPYList::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(0, FALSE);
+    SelectSymbol(0, FALSE);
+    StatusHint();
+}
+
+#pragma code_seg()
