@@ -462,6 +462,11 @@ static const SymEl eNord[] = {
     L(44,25,50,2,C_BLK), L(56,25,50,2,C_BLK), L(62,24,50,4,C_BLK),
     L(5,63,95,63,C_BLK), H(0,0,1,1,C_NONE), H(99,99,100,100,C_NONE), END };
 
+/* Die Haupttabelle des Katalogs: Eine Zeile je Stueck mit Gruppe,
+ * ueblicher Breite und Tiefe, Hoehe fuer den Schatten und der Formen-
+ * liste oben. Die Zeilennummer ist die Kennung des Stuecks - sie steht
+ * in gespeicherten Plaenen und in StrSyms an derselben Stelle (siehe
+ * Kopfkommentar: neue Stuecke nur am Ende anfuegen). */
 static const SymDef syms[] = {
     /* 0 Laubbaeume */
     { 0, 500, 500, 60, eLaubK },
@@ -788,6 +793,11 @@ InsertSymbol(word id, FPt *c, WWFixedAsDWord angle, WWFixedAsDWord w, WWFixedAsD
     @send self::MSG_VIS_INVALIDATE();
 }
 
+/* Vorschau zeichnen: Das Stueck wird so gross wie moeglich und ohne
+ * Verzerrung in die Ansicht eingepasst (Seitenverhaeltnis bleibt),
+ * mit mindestens 4 Bildpunkten, damit auch ein schmales Stueck noch
+ * zu sehen ist. Gezeichnet wird mit derselben DrawSymbol-Routine wie
+ * ins Blatt, nur auf den Bildschirm statt in eine Grafikfolge. */
 @method GPrevClass, MSG_VIS_DRAW
 {
     word  aw = PREV_W - 16, ah = PREV_H - 16;

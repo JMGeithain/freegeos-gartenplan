@@ -47,6 +47,12 @@
  *              Vorlagen der Knoepfe (werden verdoppelt)
  ***********************************************************************/
 /* Garten: Grenzen, Tore, Gebaeude */
+/* Ab hier stehen die Vorlagen der Knoepfe, eine Gruppe je Block.
+ * notDetachable heisst: Der Block selbst wird nie als Fenster
+ * gezeigt; GEOS verdoppelt seine Objekte fuer jede Leiste, in der
+ * die Gruppe liegt (siehe Kopfkommentar). Darum darf hier kein
+ * Zustand stehen - der augenblickliche Stand kommt beim Verdoppeln
+ * aus den Variablen (ShowChoice weiter unten). */
 @start BarBorderUI, notDetachable;
 @object GenItemGroupClass GBBorderTools = {
     GI_states = @default & ~GS_USABLE;
@@ -271,6 +277,12 @@
 @end BarDoPlanUI;
 
 /* Garten: Linien-, Tor-, Gebaeudeart */
+/* Die Auswahl-Knoepfe (Art, Breite, Abstand) klappen eine Liste auf;
+ * ihr GII_identifier ist der wirkliche Wert bzw. die Nummer der Art
+ * und geht als Auswahl an den Prozess (MSG_GP_SET_... in gcmd.goh).
+ * Dieselben Listen stehen mit Namen im Menue "Garten" (gplan.goh);
+ * beide Seiten muessen dieselben Kennungen benutzen, sonst zeigen
+ * Menue und Leiste Verschiedenes an. */
 @start BarSetLineUI, notDetachable;
 @object GenInteractionClass GBLinePop = {
     GI_visMoniker = list { @GPickLineMoniker };
@@ -585,6 +597,12 @@
 /***********************************************************************
  *              Steuerungen, Werkzeuggruppen und Leiste
  ***********************************************************************/
+/* Jede Gruppe braucht zwei Objekte: die Steuerung (GBarClass, sie
+ * liefert die Knoepfe und kennt ihre Art GBRI_kind) und die Werkzeug-
+ * gruppe (GenToolGroupClass), die der Platz in einer Leiste ist und
+ * auf die Steuerung zeigt. GPPlanBar darunter ist die Vorgabe: alle
+ * neun Gruppen in einer eigenen Leiste; der Benutzer kann sie mit
+ * "Werkzeugleisten einrichten" anders verteilen. */
 @start PlanBarUI;
 
 @object GBarClass GBarBorder = {
@@ -682,6 +700,9 @@
 
 @end PlanBarUI;
 
+/* Namen fuer den Einrichtungs-Dialog und die Hinweise der Knoepfe.
+ * Sie stehen als Datenblock, damit ResEdit sie uebersetzen kann; die
+ * Reihenfolge gehoert zu den Tabellen barInfo und ...Feat[] unten. */
 @start StringsUI, data;
 /* Namen der Gruppen im Dialog "Werkzeugleisten einrichten" */
 @chunk char NameBarBorder[] = "Garten: Grenzen, Tore, Geb\212ude";
@@ -728,6 +749,11 @@
  ***********************************************************************/
 #define DIRECT  GCCF_IS_DIRECTLY_A_FEATURE
 
+/* Die Tabellen sagen GEOS, welche Objekte einer Vorlage zu welchem
+ * abschaltbaren Merkmal gehoeren: ...Child[] nennt die obersten
+ * Objekte und ihre Merkmal-Bits, ...Feat[] die einzeln abschaltbaren
+ * Werkzeuge mit Namen - Zeile n ist Bit n. Wer ein Werkzeug ergaenzt,
+ * traegt es hier und im Vorlagenblock oben ein (siehe Kopf). */
 static const GenControlChildInfo barBorderChild[] = {
     { OptrToChunk(@GBBorderTools), 0x001f, 0 }
 };
@@ -871,6 +897,10 @@ static const BarInfo barInfo[] = {              /* Reihenfolge BK_... */
  ***********************************************************************
  * ZWECK:       GEOS sagen, welche Werkzeuge diese Steuerung anbietet.
  ***********************************************************************/
+/* Diese Methode beantwortet die Frage von GEOS, was die Steuerung
+ * anbietet: Sie kopiert die Angaben der Gruppe (barInfo[GBRI_kind])
+ * in die uebergebene Struktur. Erst damit kann der Einrichtungs-
+ * Dialog die Gruppe mit Namen anzeigen und ihre Knoepfe verdoppeln. */
 @method GBarClass, MSG_GEN_CONTROL_GET_INFO
 {
     const BarInfo *b = &barInfo[pself->GBRI_kind];

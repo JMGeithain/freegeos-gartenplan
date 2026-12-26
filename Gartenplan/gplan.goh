@@ -18,6 +18,19 @@
  *  Listen sind durch | getrennt; ihre Reihenfolge gehoert zu den Nummern
  *  in garten.goc.
  ***********************************************************************/
+/* Alle Texte, die das Programm selbst in die Statuszeile, in Listen
+ * oder Meldungen schreibt, stehen als Daten in diesem Block - so
+ * lassen sie sich mit ResEdit uebersetzen, ohne den Code anzufassen.
+ * Listen sind durch | getrennt; die Reihenfolge der Eintraege ist
+ * die Nummer, mit der der Code sie anspricht (PutField in gcmd.goh
+ * holt den n-ten Eintrag). Wer einen Eintrag einfuegt, verschiebt
+ * alle folgenden Nummern und muss die Tabellen im Code mitziehen.
+ * Umlaute stehen als Oktalzahlen (\237 = ue), weil der Quelltext
+ * reines ASCII ist; auf dem Blatt erscheinen sie im GEOS-Zeichensatz.
+ * Die Namen der Arten (Linien, Tore, Gebaeude, Flaechen) stehen in
+ * derselben Reihenfolge wie die Tabellen lineTab, houseTab, pipeTab
+ * und die AK_...-Nummern in der Hauptdatei; die Statuszeilen-Texte
+ * folgen den Werkzeugnummern T_NONE bis T_LEVEL. */
 @start StringsUI, data;
 
 /* Linienarten LK_... */
@@ -193,6 +206,12 @@
     HINT_EXPAND_WIDTH_TO_FIT_PARENT;
     HINT_LEFT_JUSTIFY_CHILDREN;
 }
+/* Die Statuszeile ist ein einziges Textobjekt (GenGlyphClass), dessen
+ * Inhalt der Prozess laufend austauscht: Erklaerung des Werkzeugs im
+ * Ruhezustand, Masse und Hinweise waehrend eines Zugs (StatusHint und
+ * StatusPreset in gcmd.goh bzw. gtool.goh). Das Leerzeichen als
+ * Anfangstext haelt die Zeile auf ihrer Hoehe, damit das Fenster beim
+ * ersten Text nicht springt. */
 @object GenGlyphClass GPStatus = {
     GI_visMoniker = " ";
     HINT_EXPAND_WIDTH_TO_FIT_PARENT;
@@ -201,6 +220,12 @@
 /***********************************************************************
  *              Menue "Garten"
  ***********************************************************************/
+/* Das eigene Menue "Garten": Die Gruppen (GIV_SUB_GROUP) erzeugen
+ * die Trennstriche, jeder Knopf (GenTriggerClass) schickt seine
+ * Nachricht MSG_GP_... an den Prozess; behandelt wird sie in
+ * gcmd.goh. Hier steht also nur, was es gibt und wie es heisst -
+ * was es tut, steht dort. Der Buchstabe vor dem Namen ist der
+ * unterstrichene Hotkey und muss je Menue eindeutig sein. */
 @object GenInteractionClass GPPlanMenu = {
     GI_visMoniker = 'G', "Garten";
     GI_comp = @GPDrawGroup, @GPCalcGroup, @GPSheetGroup, @GPSettingGroup;
@@ -287,6 +312,14 @@
     GI_comp = @GPToolList2;
     GII_visibility = GIV_POPUP;
 }
+/* Die Werkzeugliste des Menues: GIGBT_EXCLUSIVE_NONE heisst, man darf
+ * die Wahl auch wieder abwaehlen - dann ist kein eigenes Werkzeug
+ * aktiv und der GeoDraw-Zeiger gilt. Entscheidend ist nicht die
+ * Reihenfolge der Eintraege, sondern ihr GII_identifier (T_... aus
+ * der Hauptdatei): Er wird als Auswahl an den Prozess geschickt
+ * (MSG_GP_SET_TOOL) und sagt gtool.goh, was die Maus als naechstes
+ * tut. Dieselben Werkzeuge stehen als Knoepfe in der Leiste; beide
+ * Listen haelt der Prozess auf demselben Stand. */
 @object GenItemGroupClass GPToolList2 = {
     GI_comp = @GPT1, @GPT2, @GPT3, @GPT4, @GPT5, @GPT6, @GPT7, @GPT8, @GPT9,
               @GPT10, @GPT11, @GPT12, @GPT13, @GPT14, @GPT15, @GPT16, @GPT17;
@@ -318,6 +351,13 @@
     GI_comp = @GPScaleMenu, @GPGridMenu, @GPSnapMenu, @GPOptMenu;
     GII_visibility = GIV_SUB_GROUP;
 }
+/* Einstellungen als Auswahlmenues: Der GII_identifier ist hier kein
+ * blossser Zaehler, sondern der wirkliche Wert (Massstab, Gitter- und
+ * Einrastweite in Millimetern, Vorgaben als OP_...-Bits). Darum kann
+ * gcmd.goh die Auswahl ohne Umrechnung uebernehmen, und die Leiste
+ * mit denselben Werten laesst sich einfach gleichstellen. Die
+ * GIGI_selection bzw. Vorgabe am Listenobjekt ist der Startwert,
+ * bevor ein Dokument etwas anderes vorgibt. */
 @object GenInteractionClass GPScaleMenu = {
     GI_visMoniker = 'M', "Ma\247stab";
     GI_comp = @GPScaleList;
@@ -396,6 +436,15 @@
 /***********************************************************************
  *              Dialoge
  ***********************************************************************/
+/* Die Dialoge sind reine Eingabe: Sie sammeln Zahlen und Auswahl,
+ * ausgewertet wird erst beim Knopf "Uebernehmen" bzw. "Einsetzen"
+ * in gcmd.goh (Nachrichten MSG_GP_..._APPLY). Darum kann man einen
+ * Dialog abbrechen, ohne dass sich am Plan etwas aendert, und die
+ * Pruefung der Werte (zu klein, zu gross) steht an einer Stelle
+ * im Prozess statt in jedem Feld.
+ * Die Dialoge folgen den Arbeitsschritten: nach Mass einsetzen,
+ * Linie nach Mass, Hoehe und Boeschung, Sonne und Schatten, Katalog,
+ * Plan einrichten und das Berichtsfenster fuer Liste und Abstaende. */
 @start PlanDlgUI;
 
 /* Nach Mass: Grundstueck, Gebaeude oder Flaeche mit eingetippten Massen;
@@ -615,6 +664,14 @@
 
 /* Katalog: Gruppe und Stueck waehlen, Groesse anpassen, dann ins Blatt
  * klicken. Das Fenster kann offen bleiben. */
+/* Das Auswahlfenster arbeitet mit einer dynamischen Liste: Sie kennt
+ * nur die Zahl der Zeilen und fragt den Prozess bei Bedarf nach dem
+ * Namen einer Zeile (MSG_GP_SYM_QUERY in gcmd.goh). So steht die
+ * Namensliste nur einmal im Programm (StrSyms in gsym.goh) statt
+ * als hundert Menuepunkte in der Oberflaeche. Die Vorschau daneben
+ * zeichnet das gewaehlte Stueck in der eingestellten Groesse.
+ * Bei Pflanzen kommt die Angabe aus StrInfo dazu (Hoehe, Abstand),
+ * damit man im Katalog schon sieht, ob das Stueck an die Stelle passt. */
 @object GenInteractionClass GPSymDialog = {
     GI_visMoniker = "Katalog: Pflanzen und Ausstattung";
     GI_comp = @GPYCatBox, @GPYMain, @GPYInfo, @GPYNote;
@@ -879,6 +936,9 @@
 
 @end PlanDlgUI;
 
+/* Eigener Block fuer die Katalog-Vorschau: Sie muss in einem eigenen
+ * Ressourcenblock stehen, weil sie im UI-Thread zeichnet und ihre
+ * Groesse selbst meldet (GPrevClass in gsym.goh). */
 @start PrevUI;
 @object GPrevClass GPYPreview = {}
 @end PrevUI;

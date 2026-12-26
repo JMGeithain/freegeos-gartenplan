@@ -14,6 +14,15 @@
 /***********************************************************************
  *              Werkzeug und Vorgaben
  ***********************************************************************/
+/* Lesehilfe: Hier laufen alle Befehle aus Menue, Leiste und Dialogen
+ * zusammen (Prozess-Thread). Die Oberflaeche in gplan.goh/gbar.goh
+ * schickt nur Nachrichten MSG_GP_...; jede Methode unten ist die
+ * Antwort auf eine davon. Der augenblickliche Stand (Werkzeug, Arten,
+ * Masse, Vorgaben) steht in den Variablen der Hauptdatei, nicht in
+ * den Objekten der Oberflaeche - darum muss der Prozess beide Seiten
+ * gleichstellen, wenn sich etwas aendert (SyncSettings, SYNC_UI).
+ * Fast jede Methode prueft zuerst gBody: Ohne offenes Blatt gibt es
+ * nichts zu tun, auch wenn ein Knopf noch bedienbar war. */
 @method GProcessClass, MSG_GP_SET_TOOL
 {
     SetTool((numSelections == 0) ? T_NONE : selection);
@@ -28,6 +37,12 @@ UseTool(word first, word last, word t, word preset)
     StatusPreset(preset, (curTool >= first && curTool <= last) ? curTool : t);
 }
 
+/* Die folgenden Methoden sind alle gleich gebaut: Auswahl als neue
+ * Vorgabe merken (Art, Breite, Abstand, Hoehe) und mit UseTool das
+ * passende Werkzeug einschalten, falls gerade ein anderes laeuft.
+ * Die Zahl am Ende ist der Eintrag in StrPreset fuer die Statuszeile,
+ * damit der Benutzer sieht, was jetzt eingestellt ist. Wer eine Art
+ * waehlt, will damit zeichnen - darum kein blosses Merken. */
 @method GProcessClass, MSG_GP_SET_LINE
 {
     lineKind = selection;
@@ -98,6 +113,12 @@ UseTool(word first, word last, word t, word preset)
  *              Einstellungen des Plans
  ***********************************************************************/
 
+/* Menue und Leiste zeigen dieselben Einstellungen doppelt; diese
+ * Funktion stellt beide auf den Stand der Variablen. Das FALSE bei
+ * SET_SINGLE_SELECTION heisst: nur anzeigen, keine Nachricht zurueck
+ * an den Prozess schicken - sonst wuerde sich die Aenderung im Kreis
+ * selbst ausloesen. Die Leiste bekommt mit MSG_GBR_REFRESH den
+ * Anstoss, ihre Knoepfe aus den Variablen neu zu stellen (gbar.goh). */
 /* Massstab, Gitter, Einrasten und Vorgaben gibt es im Menue und in der
  * Leiste: beide auf denselben Stand bringen */
 static void _near
@@ -172,6 +193,15 @@ ReadScale(void)
  * ZWECK:       Massstab des aktiven Plans aendern; auf Wunsch wird
  *              die vorhandene Zeichnung umgerechnet.
  ***********************************************************************/
+/* Schritte beim Massstabwechsel: erst den alten Wert aus dem Blatt
+ * lesen (er gehoert zum Dokument und wird mitgespeichert), dann -
+ * nur wenn schon etwas gezeichnet ist - fragen, ob die Zeichnung
+ * umgerechnet werden soll. Abbrechen laesst alles beim alten und
+ * stellt die Auswahl in Menue und Leiste zurueck. Erst danach wird
+ * der neue Wert ueberall eingetragen: ins Blatt (mitgespeichert),
+ * ins Gitter und in die Oberflaeche; wo es einen Plankopf gibt,
+ * wird auch der neu gezeichnet. Die Rueckgaengig-Liste wird geleert,
+ * weil ihre alten Schritte zum neuen Massstab nicht mehr passen. */
 @method GProcessClass, MSG_GP_SET_SCALE
 {
     word old, ans;
@@ -261,6 +291,13 @@ GetValue(optr v)
     @call GPLevelDialog::MSG_GEN_INTERACTION_INITIATE();
 }
 
+/* Nach Mass einsetzen, immer dieselbe Reihenfolge: Werte aus dem
+ * Dialog lesen und in Blattpunkte umrechnen, unsinnige Masse mit
+ * einer Meldung abweisen, die Mitte des sichtbaren Ausschnitts als
+ * Platz nehmen (VisibleCenter rastet sie ein), dann das Objekt in
+ * einem Rueckgaengig-Schritt erzeugen (UndoBegin/MakeBegin bis
+ * MakeEnd/UndoEnd) und in seine Ebene einsinken lassen (SinkNew),
+ * damit z. B. Flaechen unter Linien und Gebaeuden liegen. */
 @method GProcessClass, MSG_GP_EXACT_APPLY
 {
     word what, ang, i, layer = LY_AREA;
@@ -310,6 +347,12 @@ GetValue(optr v)
     Refresh();
 }
 
+/* Linie nach Mass: Richtung aus der Auswahl (vier Himmelsrichtungen
+ * als Vektoren dirX/dirY) oder frei als Winkel; der Anfang ist das
+ * Ende der letzten Linie (haveLast/lastEnd), sonst die Ausschnitt-
+ * mitte. So laesst sich ein Grundstueck aus einer Massliste Stueck
+ * fuer Stueck eintippen, ohne die Maus zu bemuehen. Am Ende wird das
+ * neue Ende fuer die naechste Linie gemerkt. */
 @method GProcessClass, MSG_GP_LINE_APPLY
 {
     static const sbyte dirX[4] = { 1, 0, -1, 0 }, dirY[4] = { 0, 1, 0, -1 };
@@ -348,6 +391,12 @@ GetValue(optr v)
  *              Katalog
  ***********************************************************************/
 
+/* Ablauf im Auswahlfenster: Gruppe waehlen fuellt die Liste neu
+ * (MSG_GP_SET_CATEGORY), die Liste fragt Namen zeilenweise ab
+ * (MSG_GP_SYM_QUERY), ein Klick waehlt das Stueck und uebernimmt seine
+ * uebliche Groesse in die Felder und die Vorschau. Erst der Klick ins
+ * Blatt setzt es ein (gtool.goh); hier wird nur die Vorgabe gestellt,
+ * darum schaltet SelectSymbol gleich das passende Werkzeug ein. */
 /* Stueck waehlen: uebliche Groesse uebernehmen, Werkzeug einschalten */
 static void _near
 SelectSymbol(word id, Boolean tool)
@@ -426,6 +475,13 @@ SelectSymbol(word id, Boolean tool)
     @call GPSunDialog::MSG_GEN_INTERACTION_INITIATE();
 }
 
+/* Sonne und Schatten: Monat, Uhrzeit und Nordrichtung aus dem Dialog
+ * lesen, Nordpfeil im Plankopf mitdrehen, Sonnenstand rechnen
+ * (gsonne.goh). Steht die Sonne zu tief, kommt eine Meldung statt
+ * falscher Schatten. Das Erzeugen der Schatten kann dauern, darum
+ * wird der Mauszeiger vorher auf "beschaeftigt" gestellt und danach
+ * zurueck; die Statuszeile nennt am Ende Datum, Zeit, Sonnenhoehe
+ * und die Zahl der Schatten, zusammengesetzt aus StrSun-Stuecken. */
 @method GProcessClass, MSG_GP_SUN_APPLY
 {
     word month, hour, minute, north, n;
@@ -469,6 +525,11 @@ SelectSymbol(word id, Boolean tool)
     if (gBody) ClearShadows();
 }
 
+/* Liste und Grenzabstaende teilen sich ein Berichtsfenster: Der Text
+ * wird in einen eigenen Speicherblock gebaut (REPORT_MAX Zeichen,
+ * auslagerbar, damit er nicht den knappen Heap belegt), ins Textfeld
+ * kopiert und der Block gleich wieder freigegeben. Erst dann oeffnet
+ * sich der Dialog, schon am Anfang stehend. */
 /***********************************************************************
  *              Liste und Grenzabstaende
  ***********************************************************************/
@@ -518,6 +579,13 @@ ShowField(optr field, word i)
 }
 
 /* Dialog oeffnen: Angaben zeigen, die schon auf dem Plan stehen */
+/* Plan einrichten, Oeffnen und Uebernehmen sind ein Paar: Beim
+ * Oeffnen werden die Angaben, die schon auf dem Blatt stehen, in den
+ * Dialog geholt (Format, Optionen, Titel und die fuenf Planangaben),
+ * bei einem neuen Plan wird das heutige Datum vorgeschlagen. Beim
+ * Uebernehmen liest MSG_GP_FRAME_APPLY alles zurueck und laesst den
+ * Rahmen neu zeichnen (SetupFrame in gframe.goh); die Massstabszeile
+ * wird dabei aus dem augenblicklichen Massstab erzeugt. */
 @method GProcessClass, MSG_GP_OPEN_FRAME
 {
     TimerDateAndTime now;
@@ -625,6 +693,11 @@ ShowField(optr field, word i)
 
 /* Symbol der Dokumente eintragen, damit der GeoManager sie mit Bild
  * zeigt */
+/* Programmstart: zuerst das Dokument-Symbol beim System anmelden,
+ * dann die Oberflaeche der Oberklasse aufbauen lassen (@callsuper),
+ * die Katalogliste mit der ersten Gruppe fuellen und ein Stueck
+ * vorwaehlen, damit Vorschau und Felder nicht leer stehen. Die
+ * Statuszeile bekommt ihre Anfangserklaerung. */
 @method GProcessClass, MSG_GEN_PROCESS_OPEN_APPLICATION
 {
     word n;
