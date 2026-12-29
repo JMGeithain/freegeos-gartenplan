@@ -30,19 +30,19 @@ FIELDS = ('GDCI_noNameText|GDCI_templateDir|GDGI_untitledName|'
 
 # Stellen ausserhalb der Textobjekte: Datei, alt, neu, wie oft
 CODE = [
-    ('gmath.goh', "*p++ = ',';", "*p++ = '.';", 2),              # 3.45 m
-    ('gliste.goh', 'p = PutS(p, ",");', 'p = PutS(p, ".");', 2), # 4.6 kg
+    ('gmath.goh', "*textEnd++ = ',';", "*textEnd++ = '.';", 2),              # 3.45 m
+    ('gliste.goh', 'textEnd = AppendText(textEnd, ",");', 'textEnd = AppendText(textEnd, ".");', 2), # 4.6 kg
     ('gliste.goh', '" qm"', '" sq m"', 3),
     ('gliste.goh', '" kg"', '" kg of seed"', 1),
     ('gframe.goh', '" qm"', '" sq m"', 1),
     ('gtool.goh', '" qm"', '" sq m"', 1),
-    ('gcmd.goh', 'p = PutS(PutN(p, month, 1), ".");', 'p = PutN(p, month, 1);', 1),
+    ('gcmd.goh', 'textEnd = AppendText(AppendNumber(textEnd, month, 1), ".");', 'textEnd = AppendNumber(textEnd, month, 1);', 1),
     # Datum 2026-12-22 (ISO 8601): eindeutig fuer Briten und Amerikaner
-    ('gcmd.goh', 'p = PutS(PutN(buf, now.TDAT_day, 2), ".");',
-     'p = PutS(PutN(buf, now.TDAT_year, 4), "-");', 1),
-    ('gcmd.goh', 'p = PutS(PutN(p, now.TDAT_month, 2), ".");',
-     'p = PutS(PutN(p, now.TDAT_month, 2), "-");', 1),
-    ('gcmd.goh', 'PutN(p, now.TDAT_year, 4);', 'PutN(p, now.TDAT_day, 2);', 1),
+    ('gcmd.goh', 'textEnd = AppendText(AppendNumber(textBuffer, currentTime.TDAT_day, 2), ".");',
+     'textEnd = AppendText(AppendNumber(textBuffer, currentTime.TDAT_year, 4), "-");', 1),
+    ('gcmd.goh', 'textEnd = AppendText(AppendNumber(textEnd, currentTime.TDAT_month, 2), ".");',
+     'textEnd = AppendText(AppendNumber(textEnd, currentTime.TDAT_month, 2), "-");', 1),
+    ('gcmd.goh', 'AppendNumber(textEnd, currentTime.TDAT_year, 4);', 'AppendNumber(textEnd, currentTime.TDAT_day, 2);', 1),
     ('garten.goc', 'DATEI:     garten.goc', 'DATEI:     garden.goc', 1),
     ('garten.gp', 'DATEI:     garten.gp', 'DATEI:     garden.gp', 1),
     ('garten.gp', 'name     garten.app', 'name     garden.app', 1),

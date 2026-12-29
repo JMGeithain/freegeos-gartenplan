@@ -29,8 +29,8 @@ de: Garten- und Landschaftsplaner
 en: Garden and landscape planner
 
 [GDAbout2]
-de: Version 1.0
-en: Version 1.0
+de: Version 1.0.2
+en: Version 1.0.2
 
 [GDAbout4]
 de: 2026 \251 by M\232llerjaner
@@ -39,6 +39,10 @@ en: 2026 \251 by M\232llerjaner
 [GDAbout5]
 de: Johannes M\232ller, Syhra
 en: Johannes M\232ller, Syhra
+
+[GDAbout6]
+de: Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)
+en: Programmed with the help of AI (Muse, ChatGPT and Claude)
 
 [GDDocGroup.GDGI_untitledName]
 de: Neuer Plan

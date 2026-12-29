@@ -1,6 +1,6 @@
 ##############################################################################
 #
-#  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+#  PROJEKT:   Gartenplan 1.0.2 fuer FreeGEOS
 #  DATEI:     garten.gp  -  Geode-Parameter fuer den GLUE-Linker
 #
 ##############################################################################

@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  PROJEKT:   Gartenplan 1.0.2 fuer FreeGEOS
  *  DATEI:     gbar.goh  -  Werkzeuggruppen der Leiste "Garten"
  *
  *  GEOS kennt Werkzeuge nur als Teil einer Steuerung (GenControlClass).
@@ -10,17 +10,17 @@
  *  kasten legen. Eine Leiste bricht immer zwischen zwei Gruppen um,
  *  nie innerhalb. Darum sind es neun kleine Gruppen:
  *
- *    BK_BORDER  Linie, Tor, Gebaeude, Leitung, Boeschung
- *    BK_AREA    Flaechen: Rechteck, Oval, Freihand, Vieleck, Fuellen;
+ *    BAR_KIND_BORDER  Linie, Tor, Gebaeude, Leitung, Boeschung
+ *    BAR_KIND_AREA    Flaechen: Rechteck, Oval, Freihand, Vieleck, Fuellen;
  *               Wege: gerade, geschwungen
- *    BK_PLANT   Pflanze/Ausstattung, Reihe
- *    BK_TEXT    Beschriften, Mass, Hoehenpunkt
- *    BK_DIALOG  Katalog, Nach Mass, Linie nach Mass, Hoehe
- *    BK_PLAN    Plan einrichten, Legende, Schatten, Liste, Abstaende,
+ *    BAR_KIND_PLANT   Pflanze/Ausstattung, Reihe
+ *    BAR_KIND_TEXT    Beschriften, Mass, Hoehenpunkt
+ *    BAR_KIND_DIALOG  Katalog, Nach Mass, Linie nach Mass, Hoehe
+ *    BAR_KIND_PLAN    Plan einrichten, Legende, Schatten, Liste, Abstaende,
  *               Drehen, Zentrieren
- *    BK_SETLINE Auswahl: Linienart, Tor, Gebaeudeart, Leitungsart
- *    BK_SETAREA Auswahl: Flaechenart, Wegbelag und -breite
- *    BK_SETPLAN Auswahl: Pflanzabstand, Massstab, Gitter, Einrasten,
+ *    BAR_KIND_SET_LINE Auswahl: Linienart, Tor, Gebaeudeart, Leitungsart
+ *    BAR_KIND_SET_AREA Auswahl: Flaechenart, Wegbelag und -breite
+ *    BAR_KIND_SET_PLAN Auswahl: Pflanzabstand, Massstab, Gitter, Einrasten,
  *               Vorgaben
  *
  *  GBarClass ist die gemeinsame Klasse der neun Steuerungen; welche
@@ -47,12 +47,6 @@
  *              Vorlagen der Knoepfe (werden verdoppelt)
  ***********************************************************************/
 /* Garten: Grenzen, Tore, Gebaeude */
-/* Ab hier stehen die Vorlagen der Knoepfe, eine Gruppe je Block.
- * notDetachable heisst: Der Block selbst wird nie als Fenster
- * gezeigt; GEOS verdoppelt seine Objekte fuer jede Leiste, in der
- * die Gruppe liegt (siehe Kopfkommentar). Darum darf hier kein
- * Zustand stehen - der augenblickliche Stand kommt beim Verdoppeln
- * aus den Variablen (ShowChoice weiter unten). */
 @start BarBorderUI, notDetachable;
 @object GenItemGroupClass GBBorderTools = {
     GI_states = @default & ~GS_USABLE;
@@ -66,27 +60,27 @@
 }
 @object GenItemClass GBToolLine = {
     GI_visMoniker = list { @GToolLineMoniker };
-    GII_identifier = T_LINE;
+    GII_identifier = TOOL_LINE;
     ATTR_GEN_FOCUS_HELP = @HelpLine;
 }
 @object GenItemClass GBToolGate = {
     GI_visMoniker = list { @GToolGateMoniker };
-    GII_identifier = T_GATE;
+    GII_identifier = TOOL_GATE;
     ATTR_GEN_FOCUS_HELP = @HelpGate;
 }
 @object GenItemClass GBToolHouse = {
     GI_visMoniker = list { @GToolHouseMoniker };
-    GII_identifier = T_HOUSE;
+    GII_identifier = TOOL_HOUSE;
     ATTR_GEN_FOCUS_HELP = @HelpHouse;
 }
 @object GenItemClass GBToolPipe = {
     GI_visMoniker = list { @GToolPipeMoniker };
-    GII_identifier = T_PIPE;
+    GII_identifier = TOOL_PIPE;
     ATTR_GEN_FOCUS_HELP = @HelpPipe;
 }
 @object GenItemClass GBToolSlope = {
     GI_visMoniker = list { @GToolSlopeMoniker };
-    GII_identifier = T_SLOPE;
+    GII_identifier = TOOL_SLOPE;
     ATTR_GEN_FOCUS_HELP = @HelpSlope;
 }
 @end BarBorderUI;
@@ -105,37 +99,37 @@
 }
 @object GenItemClass GBToolRect = {
     GI_visMoniker = list { @GToolRectMoniker };
-    GII_identifier = T_RECT;
+    GII_identifier = TOOL_RECT;
     ATTR_GEN_FOCUS_HELP = @HelpRect;
 }
 @object GenItemClass GBToolOval = {
     GI_visMoniker = list { @GToolOvalMoniker };
-    GII_identifier = T_OVAL;
+    GII_identifier = TOOL_OVAL;
     ATTR_GEN_FOCUS_HELP = @HelpOval;
 }
 @object GenItemClass GBToolFree = {
     GI_visMoniker = list { @GToolFreeMoniker };
-    GII_identifier = T_FREE;
+    GII_identifier = TOOL_FREE;
     ATTR_GEN_FOCUS_HELP = @HelpFree;
 }
 @object GenItemClass GBToolPoly = {
     GI_visMoniker = list { @GToolPolyMoniker };
-    GII_identifier = T_POLY;
+    GII_identifier = TOOL_POLY;
     ATTR_GEN_FOCUS_HELP = @HelpPoly;
 }
 @object GenItemClass GBToolFill = {
     GI_visMoniker = list { @GToolFillMoniker };
-    GII_identifier = T_FILL;
+    GII_identifier = TOOL_FILL;
     ATTR_GEN_FOCUS_HELP = @HelpFill;
 }
 @object GenItemClass GBToolPath = {
     GI_visMoniker = list { @GToolPathMoniker };
-    GII_identifier = T_PATH;
+    GII_identifier = TOOL_PATH;
     ATTR_GEN_FOCUS_HELP = @HelpPath;
 }
 @object GenItemClass GBToolCurve = {
     GI_visMoniker = list { @GToolCurveMoniker };
-    GII_identifier = T_CURVE;
+    GII_identifier = TOOL_CURVE;
     ATTR_GEN_FOCUS_HELP = @HelpCurve;
 }
 @end BarAreaUI;
@@ -153,12 +147,12 @@
 }
 @object GenItemClass GBToolSymbol = {
     GI_visMoniker = list { @GToolSymbolMoniker };
-    GII_identifier = T_SYMBOL;
+    GII_identifier = TOOL_SYMBOL;
     ATTR_GEN_FOCUS_HELP = @HelpSymbol;
 }
 @object GenItemClass GBToolRow = {
     GI_visMoniker = list { @GToolRowMoniker };
-    GII_identifier = T_ROW;
+    GII_identifier = TOOL_ROW;
     ATTR_GEN_FOCUS_HELP = @HelpRow;
 }
 @end BarPlantUI;
@@ -176,17 +170,17 @@
 }
 @object GenItemClass GBToolLabel = {
     GI_visMoniker = list { @GToolLabelMoniker };
-    GII_identifier = T_LABEL;
+    GII_identifier = TOOL_LABEL;
     ATTR_GEN_FOCUS_HELP = @HelpLabel;
 }
 @object GenItemClass GBToolDim = {
     GI_visMoniker = list { @GToolDimMoniker };
-    GII_identifier = T_DIM;
+    GII_identifier = TOOL_DIMENSION;
     ATTR_GEN_FOCUS_HELP = @HelpDim;
 }
 @object GenItemClass GBToolLevel = {
     GI_visMoniker = list { @GToolLevelMoniker };
-    GII_identifier = T_LEVEL;
+    GII_identifier = TOOL_LEVEL;
     ATTR_GEN_FOCUS_HELP = @HelpLevel;
 }
 @end BarTextUI;
@@ -277,12 +271,6 @@
 @end BarDoPlanUI;
 
 /* Garten: Linien-, Tor-, Gebaeudeart */
-/* Die Auswahl-Knoepfe (Art, Breite, Abstand) klappen eine Liste auf;
- * ihr GII_identifier ist der wirkliche Wert bzw. die Nummer der Art
- * und geht als Auswahl an den Prozess (MSG_GP_SET_... in gcmd.goh).
- * Dieselben Listen stehen mit Namen im Menue "Garten" (gplan.goh);
- * beide Seiten muessen dieselben Kennungen benutzen, sonst zeigen
- * Menue und Leiste Verschiedenes an. */
 @start BarSetLineUI, notDetachable;
 @object GenInteractionClass GBLinePop = {
     GI_visMoniker = list { @GPickLineMoniker };
@@ -294,20 +282,20 @@
 }
 @object GenItemGroupClass GBLineList = {
     GI_comp = @GBL0, @GBL1, @GBL2, @GBL3, @GBL4, @GBL5, @GBL6, @GBL7;
-    GIGI_selection = LK_BORDER;
+    GIGI_selection = LINE_KIND_BORDER;
     GIGI_destination = process;
     GIGI_applyMsg = MSG_GP_SET_LINE;
     /* auch ein Klick auf die schon gewaehlte Art schaltet das Werkzeug ein */
     ATTR_GEN_ITEM_GROUP_SET_MODIFIED_ON_REDUNDANT_SELECTION;
 }
-@object GenItemClass GBL0 = { GI_visMoniker = "Grundst\237cksgrenze"; GII_identifier = LK_BORDER; }
-@object GenItemClass GBL1 = { GI_visMoniker = "Holzzaun"; GII_identifier = LK_WOOD; }
-@object GenItemClass GBL2 = { GI_visMoniker = "Drahtzaun"; GII_identifier = LK_WIRE; }
-@object GenItemClass GBL3 = { GI_visMoniker = "Mauer"; GII_identifier = LK_WALL; }
-@object GenItemClass GBL4 = { GI_visMoniker = "Hecke"; GII_identifier = LK_HEDGE; }
-@object GenItemClass GBL5 = { GI_visMoniker = "Sichtschutz"; GII_identifier = LK_SCREEN; }
-@object GenItemClass GBL6 = { GI_visMoniker = "Trockenmauer"; GII_identifier = LK_STONE; }
-@object GenItemClass GBL7 = { GI_visMoniker = "Beeteinfassung"; GII_identifier = LK_EDGE; }
+@object GenItemClass GBL0 = { GI_visMoniker = "Grundst\237cksgrenze"; GII_identifier = LINE_KIND_BORDER; }
+@object GenItemClass GBL1 = { GI_visMoniker = "Holzzaun"; GII_identifier = LINE_KIND_WOOD; }
+@object GenItemClass GBL2 = { GI_visMoniker = "Drahtzaun"; GII_identifier = LINE_KIND_WIRE; }
+@object GenItemClass GBL3 = { GI_visMoniker = "Mauer"; GII_identifier = LINE_KIND_WALL; }
+@object GenItemClass GBL4 = { GI_visMoniker = "Hecke"; GII_identifier = LINE_KIND_HEDGE; }
+@object GenItemClass GBL5 = { GI_visMoniker = "Sichtschutz"; GII_identifier = LINE_KIND_SCREEN; }
+@object GenItemClass GBL6 = { GI_visMoniker = "Trockenmauer"; GII_identifier = LINE_KIND_STONE; }
+@object GenItemClass GBL7 = { GI_visMoniker = "Beeteinfassung"; GII_identifier = LINE_KIND_EDGE; }
 @object GenInteractionClass GBGatePop = {
     GI_visMoniker = list { @GPickGateMoniker };
     GI_states = @default & ~GS_USABLE;
@@ -408,27 +396,27 @@
 @object GenItemGroupClass GBAreaList = {
     GI_comp = @GBA0, @GBA1, @GBA2, @GBA3, @GBA4, @GBA5, @GBA6, @GBA7, @GBA8,
               @GBA9, @GBA10, @GBA11, @GBA12, @GBA13, @GBA14;
-    GIGI_selection = AK_LAWN;
+    GIGI_selection = AREA_KIND_LAWN;
     GIGI_destination = process;
     GIGI_applyMsg = MSG_GP_SET_AREA;
     /* auch ein Klick auf die schon gewaehlte Art schaltet das Werkzeug ein */
     ATTR_GEN_ITEM_GROUP_SET_MODIFIED_ON_REDUNDANT_SELECTION;
 }
-@object GenItemClass GBA0 = { GI_visMoniker = "Rasen"; GII_identifier = AK_LAWN; }
-@object GenItemClass GBA1 = { GI_visMoniker = "Blumenwiese"; GII_identifier = AK_MEADOW; }
-@object GenItemClass GBA2 = { GI_visMoniker = "Staudenbeet"; GII_identifier = AK_BED; }
-@object GenItemClass GBA3 = { GI_visMoniker = "Gem\237sebeet"; GII_identifier = AK_VEG; }
-@object GenItemClass GBA4 = { GI_visMoniker = "Geh\232lzfl\212che"; GII_identifier = AK_SHRUB; }
-@object GenItemClass GBA5 = { GI_visMoniker = "Bodendecker"; GII_identifier = AK_COVER; }
-@object GenItemClass GBA6 = { GI_visMoniker = "Rindenmulch"; GII_identifier = AK_MULCH; }
-@object GenItemClass GBA7 = { GI_visMoniker = "Kies"; GII_identifier = AK_GRAVEL; }
-@object GenItemClass GBA8 = { GI_visMoniker = "Pflaster"; GII_identifier = AK_PAVE; }
-@object GenItemClass GBA9 = { GI_visMoniker = "Platten"; GII_identifier = AK_SLAB; }
-@object GenItemClass GBA10 = { GI_visMoniker = "Holzdeck"; GII_identifier = AK_DECK; }
-@object GenItemClass GBA11 = { GI_visMoniker = "Sand"; GII_identifier = AK_SAND; }
-@object GenItemClass GBA12 = { GI_visMoniker = "Wasser"; GII_identifier = AK_WATER; }
-@object GenItemClass GBA13 = { GI_visMoniker = "Offener Boden"; GII_identifier = AK_SOIL; }
-@object GenItemClass GBA14 = { GI_visMoniker = "Asphalt / Beton"; GII_identifier = AK_TAR; }
+@object GenItemClass GBA0 = { GI_visMoniker = "Rasen"; GII_identifier = AREA_KIND_LAWN; }
+@object GenItemClass GBA1 = { GI_visMoniker = "Blumenwiese"; GII_identifier = AREA_KIND_MEADOW; }
+@object GenItemClass GBA2 = { GI_visMoniker = "Staudenbeet"; GII_identifier = AREA_KIND_BED; }
+@object GenItemClass GBA3 = { GI_visMoniker = "Gem\237sebeet"; GII_identifier = AREA_KIND_VEGETABLE; }
+@object GenItemClass GBA4 = { GI_visMoniker = "Geh\232lzfl\212che"; GII_identifier = AREA_KIND_SHRUB; }
+@object GenItemClass GBA5 = { GI_visMoniker = "Bodendecker"; GII_identifier = AREA_KIND_COVER; }
+@object GenItemClass GBA6 = { GI_visMoniker = "Rindenmulch"; GII_identifier = AREA_KIND_MULCH; }
+@object GenItemClass GBA7 = { GI_visMoniker = "Kies"; GII_identifier = AREA_KIND_GRAVEL; }
+@object GenItemClass GBA8 = { GI_visMoniker = "Pflaster"; GII_identifier = AREA_KIND_PAVE; }
+@object GenItemClass GBA9 = { GI_visMoniker = "Platten"; GII_identifier = AREA_KIND_SLAB; }
+@object GenItemClass GBA10 = { GI_visMoniker = "Holzdeck"; GII_identifier = AREA_KIND_DECK; }
+@object GenItemClass GBA11 = { GI_visMoniker = "Sand"; GII_identifier = AREA_KIND_SAND; }
+@object GenItemClass GBA12 = { GI_visMoniker = "Wasser"; GII_identifier = AREA_KIND_WATER; }
+@object GenItemClass GBA13 = { GI_visMoniker = "Offener Boden"; GII_identifier = AREA_KIND_SOIL; }
+@object GenItemClass GBA14 = { GI_visMoniker = "Asphalt / Beton"; GII_identifier = AREA_KIND_TAR; }
 @object GenInteractionClass GBPathPop = {
     GI_visMoniker = list { @GPickPathMoniker };
     GI_states = @default & ~GS_USABLE;
@@ -443,19 +431,19 @@
 }
 @object GenItemGroupClass GBPathList = {
     GI_comp = @GBB0, @GBB1, @GBB2, @GBB3, @GBB4, @GBB5, @GBB6;
-    GIGI_selection = AK_GRAVEL;
+    GIGI_selection = AREA_KIND_GRAVEL;
     GIGI_destination = process;
     GIGI_applyMsg = MSG_GP_SET_PATH;
     /* auch ein Klick auf die schon gewaehlte Art schaltet das Werkzeug ein */
     ATTR_GEN_ITEM_GROUP_SET_MODIFIED_ON_REDUNDANT_SELECTION;
 }
-@object GenItemClass GBB0 = { GI_visMoniker = "Kies"; GII_identifier = AK_GRAVEL; }
-@object GenItemClass GBB1 = { GI_visMoniker = "Pflaster"; GII_identifier = AK_PAVE; }
-@object GenItemClass GBB2 = { GI_visMoniker = "Platten"; GII_identifier = AK_SLAB; }
-@object GenItemClass GBB3 = { GI_visMoniker = "Rindenmulch"; GII_identifier = AK_MULCH; }
-@object GenItemClass GBB4 = { GI_visMoniker = "Holzdeck"; GII_identifier = AK_DECK; }
-@object GenItemClass GBB5 = { GI_visMoniker = "Asphalt / Beton"; GII_identifier = AK_TAR; }
-@object GenItemClass GBB6 = { GI_visMoniker = "Rasen"; GII_identifier = AK_LAWN; }
+@object GenItemClass GBB0 = { GI_visMoniker = "Kies"; GII_identifier = AREA_KIND_GRAVEL; }
+@object GenItemClass GBB1 = { GI_visMoniker = "Pflaster"; GII_identifier = AREA_KIND_PAVE; }
+@object GenItemClass GBB2 = { GI_visMoniker = "Platten"; GII_identifier = AREA_KIND_SLAB; }
+@object GenItemClass GBB3 = { GI_visMoniker = "Rindenmulch"; GII_identifier = AREA_KIND_MULCH; }
+@object GenItemClass GBB4 = { GI_visMoniker = "Holzdeck"; GII_identifier = AREA_KIND_DECK; }
+@object GenItemClass GBB5 = { GI_visMoniker = "Asphalt / Beton"; GII_identifier = AREA_KIND_TAR; }
+@object GenItemClass GBB6 = { GI_visMoniker = "Rasen"; GII_identifier = AREA_KIND_LAWN; }
 @object GenItemGroupClass GBPathWidthList = {
     GI_comp = @GBW0, @GBW1, @GBW2, @GBW3, @GBW4, @GBW5, @GBW6, @GBW7, @GBW8,
               @GBW9;
@@ -518,7 +506,7 @@
 }
 @object GenItemGroupClass GBScaleList = {
     GI_comp = @GBS0, @GBS1, @GBS2, @GBS3, @GBS4, @GBS5, @GBS6, @GBS7;
-    GIGI_selection = DEF_SCALE;
+    GIGI_selection = DEFAULT_SCALE;
     GIGI_destination = process;
     GIGI_applyMsg = MSG_GP_SET_SCALE;
 }
@@ -581,32 +569,26 @@
 }
 @object GenBooleanGroupClass GBOptList = {
     GI_comp = @GBO0, @GBO1, @GBO2, @GBO3, @GBO4, @GBO5, @GBO6;
-    GBGI_selectedBooleans = OP_DEFAULT;
+    GBGI_selectedBooleans = OPTION_DEFAULT;
     GBGI_destination = process;
     GBGI_applyMsg = MSG_GP_SET_OPTS;
 }
-@object GenBooleanClass GBO0 = { GI_visMoniker = "Nur rechtwinklig zeichnen"; GBI_identifier = OP_ORTHO; }
-@object GenBooleanClass GBO1 = { GI_visMoniker = "An Linien und Ecken fangen"; GBI_identifier = OP_SNAP; }
-@object GenBooleanClass GBO2 = { GI_visMoniker = "An Haus und Mauer r\237cken"; GBI_identifier = OP_TOWALL; }
-@object GenBooleanClass GBO3 = { GI_visMoniker = "Neue Fl\212chen beschriften"; GBI_identifier = OP_LABEL; }
-@object GenBooleanClass GBO4 = { GI_visMoniker = "Quadratmeter dazuschreiben"; GBI_identifier = OP_AREA; }
-@object GenBooleanClass GBO5 = { GI_visMoniker = "Muster in Fl\212chen"; GBI_identifier = OP_TEXTURE; }
-@object GenBooleanClass GBO6 = { GI_visMoniker = "Farbig zeichnen"; GBI_identifier = OP_COLOR; }
+@object GenBooleanClass GBO0 = { GI_visMoniker = "Nur rechtwinklig zeichnen"; GBI_identifier = OPTION_ORTHO; }
+@object GenBooleanClass GBO1 = { GI_visMoniker = "An Linien und Ecken fangen"; GBI_identifier = OPTION_SNAP; }
+@object GenBooleanClass GBO2 = { GI_visMoniker = "An Haus und Mauer r\237cken"; GBI_identifier = OPTION_SNAP_TO_WALL; }
+@object GenBooleanClass GBO3 = { GI_visMoniker = "Neue Fl\212chen beschriften"; GBI_identifier = OPTION_LABEL; }
+@object GenBooleanClass GBO4 = { GI_visMoniker = "Quadratmeter dazuschreiben"; GBI_identifier = OPTION_AREA; }
+@object GenBooleanClass GBO5 = { GI_visMoniker = "Muster in Fl\212chen"; GBI_identifier = OPTION_TEXTURE; }
+@object GenBooleanClass GBO6 = { GI_visMoniker = "Farbig zeichnen"; GBI_identifier = OPTION_COLOR; }
 @end BarSetPlanUI;
 
 /***********************************************************************
  *              Steuerungen, Werkzeuggruppen und Leiste
  ***********************************************************************/
-/* Jede Gruppe braucht zwei Objekte: die Steuerung (GBarClass, sie
- * liefert die Knoepfe und kennt ihre Art GBRI_kind) und die Werkzeug-
- * gruppe (GenToolGroupClass), die der Platz in einer Leiste ist und
- * auf die Steuerung zeigt. GPPlanBar darunter ist die Vorgabe: alle
- * neun Gruppen in einer eigenen Leiste; der Benutzer kann sie mit
- * "Werkzeugleisten einrichten" anders verteilen. */
 @start PlanBarUI;
 
 @object GBarClass GBarBorder = {
-    GBRI_kind = BK_BORDER;
+    GBRI_kind = BAR_KIND_BORDER;
     ATTR_GEN_CONTROL_PROHIBIT_UI = (0xffff);        /* nur Werkzeuge */
     HINT_GEN_CONTROL_TOOLBOX_ONLY;
 }
@@ -615,7 +597,7 @@
     HINT_SAME_ORIENTATION_AS_PARENT; HINT_MINIMIZE_CHILD_SPACING;
 }
 @object GBarClass GBarArea = {
-    GBRI_kind = BK_AREA;
+    GBRI_kind = BAR_KIND_AREA;
     ATTR_GEN_CONTROL_PROHIBIT_UI = (0xffff);        /* nur Werkzeuge */
     HINT_GEN_CONTROL_TOOLBOX_ONLY;
 }
@@ -624,7 +606,7 @@
     HINT_SAME_ORIENTATION_AS_PARENT; HINT_MINIMIZE_CHILD_SPACING;
 }
 @object GBarClass GBarPlant = {
-    GBRI_kind = BK_PLANT;
+    GBRI_kind = BAR_KIND_PLANT;
     ATTR_GEN_CONTROL_PROHIBIT_UI = (0xffff);        /* nur Werkzeuge */
     HINT_GEN_CONTROL_TOOLBOX_ONLY;
 }
@@ -633,7 +615,7 @@
     HINT_SAME_ORIENTATION_AS_PARENT; HINT_MINIMIZE_CHILD_SPACING;
 }
 @object GBarClass GBarText = {
-    GBRI_kind = BK_TEXT;
+    GBRI_kind = BAR_KIND_TEXT;
     ATTR_GEN_CONTROL_PROHIBIT_UI = (0xffff);        /* nur Werkzeuge */
     HINT_GEN_CONTROL_TOOLBOX_ONLY;
 }
@@ -642,7 +624,7 @@
     HINT_SAME_ORIENTATION_AS_PARENT; HINT_MINIMIZE_CHILD_SPACING;
 }
 @object GBarClass GBarDialog = {
-    GBRI_kind = BK_DIALOG;
+    GBRI_kind = BAR_KIND_DIALOG;
     ATTR_GEN_CONTROL_PROHIBIT_UI = (0xffff);        /* nur Werkzeuge */
     HINT_GEN_CONTROL_TOOLBOX_ONLY;
 }
@@ -651,7 +633,7 @@
     HINT_SAME_ORIENTATION_AS_PARENT; HINT_MINIMIZE_CHILD_SPACING;
 }
 @object GBarClass GBarPlan = {
-    GBRI_kind = BK_PLAN;
+    GBRI_kind = BAR_KIND_PLAN;
     ATTR_GEN_CONTROL_PROHIBIT_UI = (0xffff);        /* nur Werkzeuge */
     HINT_GEN_CONTROL_TOOLBOX_ONLY;
 }
@@ -660,7 +642,7 @@
     HINT_SAME_ORIENTATION_AS_PARENT; HINT_MINIMIZE_CHILD_SPACING;
 }
 @object GBarClass GBarSetLine = {
-    GBRI_kind = BK_SETLINE;
+    GBRI_kind = BAR_KIND_SET_LINE;
     ATTR_GEN_CONTROL_PROHIBIT_UI = (0xffff);        /* nur Werkzeuge */
     HINT_GEN_CONTROL_TOOLBOX_ONLY;
 }
@@ -669,7 +651,7 @@
     HINT_SAME_ORIENTATION_AS_PARENT; HINT_MINIMIZE_CHILD_SPACING;
 }
 @object GBarClass GBarSetArea = {
-    GBRI_kind = BK_SETAREA;
+    GBRI_kind = BAR_KIND_SET_AREA;
     ATTR_GEN_CONTROL_PROHIBIT_UI = (0xffff);        /* nur Werkzeuge */
     HINT_GEN_CONTROL_TOOLBOX_ONLY;
 }
@@ -678,7 +660,7 @@
     HINT_SAME_ORIENTATION_AS_PARENT; HINT_MINIMIZE_CHILD_SPACING;
 }
 @object GBarClass GBarSetPlan = {
-    GBRI_kind = BK_SETPLAN;
+    GBRI_kind = BAR_KIND_SET_PLAN;
     ATTR_GEN_CONTROL_PROHIBIT_UI = (0xffff);        /* nur Werkzeuge */
     HINT_GEN_CONTROL_TOOLBOX_ONLY;
 }
@@ -700,9 +682,6 @@
 
 @end PlanBarUI;
 
-/* Namen fuer den Einrichtungs-Dialog und die Hinweise der Knoepfe.
- * Sie stehen als Datenblock, damit ResEdit sie uebersetzen kann; die
- * Reihenfolge gehoert zu den Tabellen barInfo und ...Feat[] unten. */
 @start StringsUI, data;
 /* Namen der Gruppen im Dialog "Werkzeugleisten einrichten" */
 @chunk char NameBarBorder[] = "Garten: Grenzen, Tore, Geb\212ude";
@@ -747,27 +726,22 @@
  *             die sie gebraucht werden
  * ...Feat[]   einzeln abschaltbare Werkzeuge mit Namen; Zeile n = Bit n
  ***********************************************************************/
-#define DIRECT  GCCF_IS_DIRECTLY_A_FEATURE
+#define DIRECT_FEATURE  GCCF_IS_DIRECTLY_A_FEATURE
 
-/* Die Tabellen sagen GEOS, welche Objekte einer Vorlage zu welchem
- * abschaltbaren Merkmal gehoeren: ...Child[] nennt die obersten
- * Objekte und ihre Merkmal-Bits, ...Feat[] die einzeln abschaltbaren
- * Werkzeuge mit Namen - Zeile n ist Bit n. Wer ein Werkzeug ergaenzt,
- * traegt es hier und im Vorlagenblock oben ein (siehe Kopf). */
-static const GenControlChildInfo barBorderChild[] = {
+static const GenControlChildInfo barBorderChildren[] = {
     { OptrToChunk(@GBBorderTools), 0x001f, 0 }
 };
-static const GenControlFeaturesInfo barBorderFeat[] = {
+static const GenControlFeaturesInfo barBorderFeatures[] = {
     { OptrToChunk(@GBToolLine), @HelpLine, 0 },
     { OptrToChunk(@GBToolGate), @HelpGate, 0 },
     { OptrToChunk(@GBToolHouse), @HelpHouse, 0 },
     { OptrToChunk(@GBToolPipe), @HelpPipe, 0 },
     { OptrToChunk(@GBToolSlope), @HelpSlope, 0 }
 };
-static const GenControlChildInfo barAreaChild[] = {
+static const GenControlChildInfo barAreaChildren[] = {
     { OptrToChunk(@GBAreaTools), 0x007f, 0 }
 };
-static const GenControlFeaturesInfo barAreaFeat[] = {
+static const GenControlFeaturesInfo barAreaFeatures[] = {
     { OptrToChunk(@GBToolRect), @HelpRect, 0 },
     { OptrToChunk(@GBToolOval), @HelpOval, 0 },
     { OptrToChunk(@GBToolFree), @HelpFree, 0 },
@@ -776,43 +750,43 @@ static const GenControlFeaturesInfo barAreaFeat[] = {
     { OptrToChunk(@GBToolPath), @HelpPath, 0 },
     { OptrToChunk(@GBToolCurve), @HelpCurve, 0 }
 };
-static const GenControlChildInfo barPlantChild[] = {
+static const GenControlChildInfo barPlantChildren[] = {
     { OptrToChunk(@GBPlantTools), 0x0003, 0 }
 };
-static const GenControlFeaturesInfo barPlantFeat[] = {
+static const GenControlFeaturesInfo barPlantFeatures[] = {
     { OptrToChunk(@GBToolSymbol), @HelpSymbol, 0 },
     { OptrToChunk(@GBToolRow), @HelpRow, 0 }
 };
-static const GenControlChildInfo barTextChild[] = {
+static const GenControlChildInfo barTextChildren[] = {
     { OptrToChunk(@GBTextTools), 0x0007, 0 }
 };
-static const GenControlFeaturesInfo barTextFeat[] = {
+static const GenControlFeaturesInfo barTextFeatures[] = {
     { OptrToChunk(@GBToolLabel), @HelpLabel, 0 },
     { OptrToChunk(@GBToolDim), @HelpDim, 0 },
     { OptrToChunk(@GBToolLevel), @HelpLevel, 0 }
 };
-static const GenControlChildInfo barDialogChild[] = {
-    { OptrToChunk(@GBDialogCatalog), 0x0001, DIRECT },
-    { OptrToChunk(@GBDialogExact), 0x0002, DIRECT },
-    { OptrToChunk(@GBDialogLine), 0x0004, DIRECT },
-    { OptrToChunk(@GBDialogLevel), 0x0008, DIRECT }
+static const GenControlChildInfo barDialogChildren[] = {
+    { OptrToChunk(@GBDialogCatalog), 0x0001, DIRECT_FEATURE },
+    { OptrToChunk(@GBDialogExact), 0x0002, DIRECT_FEATURE },
+    { OptrToChunk(@GBDialogLine), 0x0004, DIRECT_FEATURE },
+    { OptrToChunk(@GBDialogLevel), 0x0008, DIRECT_FEATURE }
 };
-static const GenControlFeaturesInfo barDialogFeat[] = {
+static const GenControlFeaturesInfo barDialogFeatures[] = {
     { OptrToChunk(@GBDialogCatalog), @HelpDoCatalog, 0 },
     { OptrToChunk(@GBDialogExact), @HelpDoExact, 0 },
     { OptrToChunk(@GBDialogLine), @HelpDoLine, 0 },
     { OptrToChunk(@GBDialogLevel), @HelpDoLevel, 0 }
 };
-static const GenControlChildInfo barPlanChild[] = {
-    { OptrToChunk(@GBPlanFrame), 0x0001, DIRECT },
-    { OptrToChunk(@GBPlanLegend), 0x0002, DIRECT },
-    { OptrToChunk(@GBPlanSun), 0x0004, DIRECT },
-    { OptrToChunk(@GBPlanList), 0x0008, DIRECT },
-    { OptrToChunk(@GBPlanCheck), 0x0010, DIRECT },
-    { OptrToChunk(@GBPlanRotate), 0x0020, DIRECT },
-    { OptrToChunk(@GBPlanCenter), 0x0040, DIRECT }
+static const GenControlChildInfo barPlanChildren[] = {
+    { OptrToChunk(@GBPlanFrame), 0x0001, DIRECT_FEATURE },
+    { OptrToChunk(@GBPlanLegend), 0x0002, DIRECT_FEATURE },
+    { OptrToChunk(@GBPlanSun), 0x0004, DIRECT_FEATURE },
+    { OptrToChunk(@GBPlanList), 0x0008, DIRECT_FEATURE },
+    { OptrToChunk(@GBPlanCheck), 0x0010, DIRECT_FEATURE },
+    { OptrToChunk(@GBPlanRotate), 0x0020, DIRECT_FEATURE },
+    { OptrToChunk(@GBPlanCenter), 0x0040, DIRECT_FEATURE }
 };
-static const GenControlFeaturesInfo barPlanFeat[] = {
+static const GenControlFeaturesInfo barPlanFeatures[] = {
     { OptrToChunk(@GBPlanFrame), @HelpDoFrame, 0 },
     { OptrToChunk(@GBPlanLegend), @HelpDoLegend, 0 },
     { OptrToChunk(@GBPlanSun), @HelpDoSun, 0 },
@@ -821,34 +795,34 @@ static const GenControlFeaturesInfo barPlanFeat[] = {
     { OptrToChunk(@GBPlanRotate), @HelpDoRotate, 0 },
     { OptrToChunk(@GBPlanCenter), @HelpDoCenter, 0 }
 };
-static const GenControlChildInfo barSetLineChild[] = {
-    { OptrToChunk(@GBLinePop), 0x0001, DIRECT },
-    { OptrToChunk(@GBGatePop), 0x0002, DIRECT },
-    { OptrToChunk(@GBHousePop), 0x0004, DIRECT },
-    { OptrToChunk(@GBPipePop), 0x0008, DIRECT }
+static const GenControlChildInfo barSetLineChildren[] = {
+    { OptrToChunk(@GBLinePop), 0x0001, DIRECT_FEATURE },
+    { OptrToChunk(@GBGatePop), 0x0002, DIRECT_FEATURE },
+    { OptrToChunk(@GBHousePop), 0x0004, DIRECT_FEATURE },
+    { OptrToChunk(@GBPipePop), 0x0008, DIRECT_FEATURE }
 };
-static const GenControlFeaturesInfo barSetLineFeat[] = {
+static const GenControlFeaturesInfo barSetLineFeatures[] = {
     { OptrToChunk(@GBLinePop), @HelpPickLine, 0 },
     { OptrToChunk(@GBGatePop), @HelpPickGate, 0 },
     { OptrToChunk(@GBHousePop), @HelpPickHouse, 0 },
     { OptrToChunk(@GBPipePop), @HelpPickPipe, 0 }
 };
-static const GenControlChildInfo barSetAreaChild[] = {
-    { OptrToChunk(@GBAreaPop), 0x0001, DIRECT },
-    { OptrToChunk(@GBPathPop), 0x0002, DIRECT }
+static const GenControlChildInfo barSetAreaChildren[] = {
+    { OptrToChunk(@GBAreaPop), 0x0001, DIRECT_FEATURE },
+    { OptrToChunk(@GBPathPop), 0x0002, DIRECT_FEATURE }
 };
-static const GenControlFeaturesInfo barSetAreaFeat[] = {
+static const GenControlFeaturesInfo barSetAreaFeatures[] = {
     { OptrToChunk(@GBAreaPop), @HelpPickArea, 0 },
     { OptrToChunk(@GBPathPop), @HelpPickPath, 0 }
 };
-static const GenControlChildInfo barSetPlanChild[] = {
-    { OptrToChunk(@GBSpacePop), 0x0001, DIRECT },
-    { OptrToChunk(@GBScalePop), 0x0002, DIRECT },
-    { OptrToChunk(@GBGridPop), 0x0004, DIRECT },
-    { OptrToChunk(@GBSnapPop), 0x0008, DIRECT },
-    { OptrToChunk(@GBOptsPop), 0x0010, DIRECT }
+static const GenControlChildInfo barSetPlanChildren[] = {
+    { OptrToChunk(@GBSpacePop), 0x0001, DIRECT_FEATURE },
+    { OptrToChunk(@GBScalePop), 0x0002, DIRECT_FEATURE },
+    { OptrToChunk(@GBGridPop), 0x0004, DIRECT_FEATURE },
+    { OptrToChunk(@GBSnapPop), 0x0008, DIRECT_FEATURE },
+    { OptrToChunk(@GBOptsPop), 0x0010, DIRECT_FEATURE }
 };
-static const GenControlFeaturesInfo barSetPlanFeat[] = {
+static const GenControlFeaturesInfo barSetPlanFeatures[] = {
     { OptrToChunk(@GBSpacePop), @HelpPickSpace, 0 },
     { OptrToChunk(@GBScalePop), @HelpPickScale, 0 },
     { OptrToChunk(@GBGridPop), @HelpPickGrid, 0 },
@@ -858,36 +832,36 @@ static const GenControlFeaturesInfo barSetPlanFeat[] = {
 
 /* je Gruppe: Schluessel in GEOS.INI, Name, Vorlage und Tabellen */
 typedef struct {
-    const char *key;
-    optr name, templ;
-    const GenControlChildInfo *child;
-    word nChild;
-    const GenControlFeaturesInfo *feat;
-    word nFeat;
+    const char *iniKey;
+    optr nameObject, templateObject;
+    const GenControlChildInfo *children;
+    word childCount;
+    const GenControlFeaturesInfo *features;
+    word featureCount;
 } BarInfo;
 
-#define BAR(k, n, t, c, f) \
-    { k, n, t, c, sizeof(c) / sizeof(c[0]), f, sizeof(f) / sizeof(f[0]) }
+#define BAR_INFO_ENTRY(iniKey, nameObject, templateObject, children, features) \
+    { iniKey, nameObject, templateObject, children, sizeof(children) / sizeof(children[0]), features, sizeof(features) / sizeof(features[0]) }
 
-static const BarInfo barInfo[] = {              /* Reihenfolge BK_... */
-    BAR("gartenGrenze", @NameBarBorder, @GBBorderTools,
-        barBorderChild, barBorderFeat),
-    BAR("gartenFlaeche", @NameBarArea, @GBAreaTools,
-        barAreaChild, barAreaFeat),
-    BAR("gartenPflanze", @NameBarPlant, @GBPlantTools,
-        barPlantChild, barPlantFeat),
-    BAR("gartenText", @NameBarText, @GBTextTools,
-        barTextChild, barTextFeat),
-    BAR("gartenDialog", @NameBarDialog, @GBDialogCatalog,
-        barDialogChild, barDialogFeat),
-    BAR("gartenPlan", @NameBarPlan, @GBPlanFrame,
-        barPlanChild, barPlanFeat),
-    BAR("gartenWahlLinie", @NameBarSetLine, @GBLinePop,
-        barSetLineChild, barSetLineFeat),
-    BAR("gartenWahlFlaeche", @NameBarSetArea, @GBAreaPop,
-        barSetAreaChild, barSetAreaFeat),
-    BAR("gartenWahlPlan", @NameBarSetPlan, @GBSpacePop,
-        barSetPlanChild, barSetPlanFeat)
+static const BarInfo barInfoTable[] = {              /* Reihenfolge BAR_KIND_... */
+    BAR_INFO_ENTRY("gartenGrenze", @NameBarBorder, @GBBorderTools,
+        barBorderChildren, barBorderFeatures),
+    BAR_INFO_ENTRY("gartenFlaeche", @NameBarArea, @GBAreaTools,
+        barAreaChildren, barAreaFeatures),
+    BAR_INFO_ENTRY("gartenPflanze", @NameBarPlant, @GBPlantTools,
+        barPlantChildren, barPlantFeatures),
+    BAR_INFO_ENTRY("gartenText", @NameBarText, @GBTextTools,
+        barTextChildren, barTextFeatures),
+    BAR_INFO_ENTRY("gartenDialog", @NameBarDialog, @GBDialogCatalog,
+        barDialogChildren, barDialogFeatures),
+    BAR_INFO_ENTRY("gartenPlan", @NameBarPlan, @GBPlanFrame,
+        barPlanChildren, barPlanFeatures),
+    BAR_INFO_ENTRY("gartenWahlLinie", @NameBarSetLine, @GBLinePop,
+        barSetLineChildren, barSetLineFeatures),
+    BAR_INFO_ENTRY("gartenWahlFlaeche", @NameBarSetArea, @GBAreaPop,
+        barSetAreaChildren, barSetAreaFeatures),
+    BAR_INFO_ENTRY("gartenWahlPlan", @NameBarSetPlan, @GBSpacePop,
+        barSetPlanChildren, barSetPlanFeatures)
 };
 
 #pragma code_seg("BarCode")
@@ -897,82 +871,78 @@ static const BarInfo barInfo[] = {              /* Reihenfolge BK_... */
  ***********************************************************************
  * ZWECK:       GEOS sagen, welche Werkzeuge diese Steuerung anbietet.
  ***********************************************************************/
-/* Diese Methode beantwortet die Frage von GEOS, was die Steuerung
- * anbietet: Sie kopiert die Angaben der Gruppe (barInfo[GBRI_kind])
- * in die uebergebene Struktur. Erst damit kann der Einrichtungs-
- * Dialog die Gruppe mit Namen anzeigen und ihre Knoepfe verdoppeln. */
 @method GBarClass, MSG_GEN_CONTROL_GET_INFO
 {
-    const BarInfo *b = &barInfo[pself->GBRI_kind];
+    const BarInfo *bottom = &barInfoTable[pself->GBRI_kind];
 
     memset(info, 0, sizeof(GenControlBuildInfo));
-    info->GCBI_initFileKey = b->key;
-    info->GCBI_controllerName = b->name;
-    info->GCBI_toolBlock = OptrToHandle(b->templ);
-    info->GCBI_toolList = b->child;
-    info->GCBI_toolCount = b->nChild;
-    info->GCBI_toolFeaturesList = b->feat;
-    info->GCBI_toolFeaturesCount = b->nFeat;
-    info->GCBI_toolFeatures = (1 << b->nFeat) - 1;      /* alle zeigen */
+    info->GCBI_initFileKey = bottom->iniKey;
+    info->GCBI_controllerName = bottom->nameObject;
+    info->GCBI_toolBlock = OptrToHandle(bottom->templateObject);
+    info->GCBI_toolList = bottom->children;
+    info->GCBI_toolCount = bottom->childCount;
+    info->GCBI_toolFeaturesList = bottom->features;
+    info->GCBI_toolFeaturesCount = bottom->featureCount;
+    info->GCBI_toolFeatures = (1 << bottom->featureCount) - 1;      /* alle zeigen */
 }
 
-/* in der Liste list im Block mh den Eintrag sel waehlen */
+/* in der Liste listObject im Block listBlockHandle den Eintrag selectedIndex waehlen */
 static void _near
-Choose(MemHandle mh, optr list, word sel)
+ChooseListEntry(MemHandle listBlockHandle, optr listObject, word selectedIndex)
 {
-    list = ConstructOptr(mh, OptrToChunk(list));
-    @call list::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(sel, FALSE);
+    listObject = ConstructOptr(listBlockHandle, OptrToChunk(listObject));
+    @call listObject::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(selectedIndex, FALSE);
 }
 
 /***********************************************************************
- *              ShowChoice
+ *              ShowListChoice
  ***********************************************************************
  * ZWECK:       Knoepfe einer Gruppe auf die augenblickliche Wahl stellen.
- * PARAMETER:   mh    Block mit den verdoppelten Knoepfen
- *              kind  Gruppe BK_...
+ * PARAMETER:   listBlockHandle  Block mit den verdoppelten Knoepfen
+ *              kind  Gruppe BAR_KIND_...
  ***********************************************************************/
 static void _near
-ShowChoice(MemHandle mh, word kind)
+ShowListChoice(MemHandle listBlockHandle, word kind)
 {
-    static const byte owner[NTOOLS] = {         /* Gruppe je Werkzeug T_... */
-        0xff, BK_BORDER, BK_BORDER, BK_BORDER, BK_BORDER, BK_BORDER,
-        BK_AREA, BK_AREA, BK_AREA, BK_AREA, BK_AREA, BK_AREA,
-        BK_AREA, BK_PLANT, BK_PLANT, BK_TEXT, BK_TEXT, BK_TEXT
+    static const byte owner[TOOL_COUNT] = {         /* Gruppe je Werkzeug TOOL_... */
+        0xff, BAR_KIND_BORDER, BAR_KIND_BORDER, BAR_KIND_BORDER, BAR_KIND_BORDER, BAR_KIND_BORDER,
+        BAR_KIND_AREA, BAR_KIND_AREA, BAR_KIND_AREA, BAR_KIND_AREA, BAR_KIND_AREA, BAR_KIND_AREA,
+        BAR_KIND_AREA, BAR_KIND_PLANT, BAR_KIND_PLANT, BAR_KIND_TEXT, BAR_KIND_TEXT, BAR_KIND_TEXT
     };
-    optr list;
+    optr listObject;
 
     switch (kind) {
-        case BK_BORDER:
-        case BK_AREA:
-        case BK_PLANT:
-        case BK_TEXT:
-            if (owner[curTool] == kind) {
-                Choose(mh, barInfo[kind].templ, curTool);
+        case BAR_KIND_BORDER:
+        case BAR_KIND_AREA:
+        case BAR_KIND_PLANT:
+        case BAR_KIND_TEXT:
+            if (owner[currentTool] == kind) {
+                ChooseListEntry(listBlockHandle, barInfoTable[kind].templateObject, currentTool);
             } else {
                 /* das Werkzeug gehoert zu einer anderen Gruppe */
-                list = ConstructOptr(mh, OptrToChunk(barInfo[kind].templ));
-                @call list::MSG_GEN_ITEM_GROUP_SET_NONE_SELECTED(FALSE);
+                listObject = ConstructOptr(listBlockHandle, OptrToChunk(barInfoTable[kind].templateObject));
+                @call listObject::MSG_GEN_ITEM_GROUP_SET_NONE_SELECTED(FALSE);
             }
             break;
-        case BK_SETLINE:
-            Choose(mh, @GBLineList, lineKind);
-            Choose(mh, @GBGateKindList, gateKind);
-            Choose(mh, @GBGateList, gateMm);
-            Choose(mh, @GBHouseList, houseKind);
-            Choose(mh, @GBPipeList, pipeKind);
+        case BAR_KIND_SET_LINE:
+            ChooseListEntry(listBlockHandle, @GBLineList, chosenLineKind);
+            ChooseListEntry(listBlockHandle, @GBGateKindList, chosenGateKind);
+            ChooseListEntry(listBlockHandle, @GBGateList, gateWidthMm);
+            ChooseListEntry(listBlockHandle, @GBHouseList, chosenHouseKind);
+            ChooseListEntry(listBlockHandle, @GBPipeList, chosenPipeKind);
             break;
-        case BK_SETAREA:
-            Choose(mh, @GBAreaList, areaKind);
-            Choose(mh, @GBPathList, pathKind);
-            Choose(mh, @GBPathWidthList, pathMm);
+        case BAR_KIND_SET_AREA:
+            ChooseListEntry(listBlockHandle, @GBAreaList, chosenAreaKind);
+            ChooseListEntry(listBlockHandle, @GBPathList, chosenPathKind);
+            ChooseListEntry(listBlockHandle, @GBPathWidthList, pathWidthMm);
             break;
-        case BK_SETPLAN:
-            Choose(mh, @GBSpaceList, rowCm);
-            Choose(mh, @GBScaleList, gScale);
-            Choose(mh, @GBGridList, gridMm);
-            Choose(mh, @GBSnapList, snapMm);
-            list = ConstructOptr(mh, OptrToChunk(@GBOptList));
-            @call list::MSG_GEN_BOOLEAN_GROUP_SET_GROUP_STATE(opts, 0);
+        case BAR_KIND_SET_PLAN:
+            ChooseListEntry(listBlockHandle, @GBSpaceList, rowSpacingCm);
+            ChooseListEntry(listBlockHandle, @GBScaleList, activeScale);
+            ChooseListEntry(listBlockHandle, @GBGridList, visibleGridMm);
+            ChooseListEntry(listBlockHandle, @GBSnapList, snapGridMm);
+            listObject = ConstructOptr(listBlockHandle, OptrToChunk(@GBOptList));
+            @call listObject::MSG_GEN_BOOLEAN_GROUP_SET_GROUP_STATE(planOptions, 0);
             break;
     }
 }
@@ -985,7 +955,7 @@ ShowChoice(MemHandle mh, word kind)
  ***********************************************************************/
 @method GBarClass, MSG_GEN_CONTROL_TWEAK_DUPLICATED_TOOLBOX_UI
 {
-    ShowChoice(toolBlock, pself->GBRI_kind);
+    ShowListChoice(toolBlock, pself->GBRI_kind);
 }
 
 /***********************************************************************
@@ -997,12 +967,12 @@ ShowChoice(MemHandle mh, word kind)
 @method GBarClass, MSG_GBR_REFRESH
 {
     word kind = pself->GBRI_kind;
-    TempGenControlInstance *t;
+    TempGenControlInstance *alongDistance;
 
     /* Hat der Benutzer die Gruppe ausgeblendet, gibt es keine Knoepfe */
     if (!ObjVarFindData(oself, TEMP_GEN_CONTROL_INSTANCE)) return;
-    t = ObjVarDerefData(oself, TEMP_GEN_CONTROL_INSTANCE);
-    if (t->TGCI_toolBlock) ShowChoice(t->TGCI_toolBlock, kind);
+    alongDistance = ObjVarDerefData(oself, TEMP_GEN_CONTROL_INSTANCE);
+    if (alongDistance->TGCI_toolBlock) ShowListChoice(alongDistance->TGCI_toolBlock, kind);
 }
 
 #pragma code_seg()

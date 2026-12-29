@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  PROJEKT:   Gartenplan 1.0.2 fuer FreeGEOS
  *  DATEI:     gplan.goh  -  Oberflaeche des Garten-Teils:
  *                           Menue "Garten", Dialoge, Texte
  *
@@ -18,42 +18,29 @@
  *  Listen sind durch | getrennt; ihre Reihenfolge gehoert zu den Nummern
  *  in garten.goc.
  ***********************************************************************/
-/* Alle Texte, die das Programm selbst in die Statuszeile, in Listen
- * oder Meldungen schreibt, stehen als Daten in diesem Block - so
- * lassen sie sich mit ResEdit uebersetzen, ohne den Code anzufassen.
- * Listen sind durch | getrennt; die Reihenfolge der Eintraege ist
- * die Nummer, mit der der Code sie anspricht (PutField in gcmd.goh
- * holt den n-ten Eintrag). Wer einen Eintrag einfuegt, verschiebt
- * alle folgenden Nummern und muss die Tabellen im Code mitziehen.
- * Umlaute stehen als Oktalzahlen (\237 = ue), weil der Quelltext
- * reines ASCII ist; auf dem Blatt erscheinen sie im GEOS-Zeichensatz.
- * Die Namen der Arten (Linien, Tore, Gebaeude, Flaechen) stehen in
- * derselben Reihenfolge wie die Tabellen lineTab, houseTab, pipeTab
- * und die AK_...-Nummern in der Hauptdatei; die Statuszeilen-Texte
- * folgen den Werkzeugnummern T_NONE bis T_LEVEL. */
 @start StringsUI, data;
 
-/* Linienarten LK_... */
+/* Linienarten LINE_KIND_... */
 @chunk char StrLines[] =
     "Grundst\237cksgrenze|Holzzaun|Drahtzaun|Mauer|Hecke|Sichtschutz|"
     "Trockenmauer|Beeteinfassung";
-/* Tore DK_... */
+/* Tore DOOR_... */
 @chunk char StrGates[] =
     "Gartent\237r|Tor, zweifl\237gelig|Schiebetor|Durchgang";
-/* Gebaeude, Reihenfolge wie houseTab */
+/* Gebaeude, Reihenfolge wie houseKindTable */
 @chunk char StrHouses[] =
     "Haus, Satteldach|Haus, Walmdach|Haus, Flachdach|Garage|Gartenhaus|"
     "Gew\212chshaus|Carport|Nachbargeb\212ude";
-/* Leitungen, wie pipeTab */
+/* Leitungen, wie pipeKindTable */
 @chunk char StrPipes[] =
     "Wasserleitung|Abwasserleitung|Stromkabel|Tropfschlauch";
-/* Flaechen AK_... */
+/* Flaechen AREA_KIND_... */
 @chunk char StrAreas[] =
     "Rasen|Blumenwiese|Staudenbeet|Gem\237sebeet|Geh\232lzfl\212che|"
     "Bodendecker|Rindenmulch|Kies|Pflaster|Platten|Holzdeck|Sand|"
     "Wasser|Offener Boden|Asphalt / Beton";
 
-/* Statuszeile: Erklaerung je Werkzeug (T_NONE ... T_LEVEL) */
+/* Statuszeile: Erklaerung je Werkzeug (TOOL_NONE ... TOOL_LEVEL) */
 @chunk char StrHints[] =
     "Neuer Plan: Grenzen ziehen, Haus und Fl\212chen anlegen, dann "
     "bepflanzen. Jetzt aktiv: GeoDraw-Werkzeug.|"
@@ -206,12 +193,6 @@
     HINT_EXPAND_WIDTH_TO_FIT_PARENT;
     HINT_LEFT_JUSTIFY_CHILDREN;
 }
-/* Die Statuszeile ist ein einziges Textobjekt (GenGlyphClass), dessen
- * Inhalt der Prozess laufend austauscht: Erklaerung des Werkzeugs im
- * Ruhezustand, Masse und Hinweise waehrend eines Zugs (StatusHint und
- * StatusPreset in gcmd.goh bzw. gtool.goh). Das Leerzeichen als
- * Anfangstext haelt die Zeile auf ihrer Hoehe, damit das Fenster beim
- * ersten Text nicht springt. */
 @object GenGlyphClass GPStatus = {
     GI_visMoniker = " ";
     HINT_EXPAND_WIDTH_TO_FIT_PARENT;
@@ -220,12 +201,6 @@
 /***********************************************************************
  *              Menue "Garten"
  ***********************************************************************/
-/* Das eigene Menue "Garten": Die Gruppen (GIV_SUB_GROUP) erzeugen
- * die Trennstriche, jeder Knopf (GenTriggerClass) schickt seine
- * Nachricht MSG_GP_... an den Prozess; behandelt wird sie in
- * gcmd.goh. Hier steht also nur, was es gibt und wie es heisst -
- * was es tut, steht dort. Der Buchstabe vor dem Namen ist der
- * unterstrichene Hotkey und muss je Menue eindeutig sein. */
 @object GenInteractionClass GPPlanMenu = {
     GI_visMoniker = 'G', "Garten";
     GI_comp = @GPDrawGroup, @GPCalcGroup, @GPSheetGroup, @GPSettingGroup;
@@ -312,14 +287,6 @@
     GI_comp = @GPToolList2;
     GII_visibility = GIV_POPUP;
 }
-/* Die Werkzeugliste des Menues: GIGBT_EXCLUSIVE_NONE heisst, man darf
- * die Wahl auch wieder abwaehlen - dann ist kein eigenes Werkzeug
- * aktiv und der GeoDraw-Zeiger gilt. Entscheidend ist nicht die
- * Reihenfolge der Eintraege, sondern ihr GII_identifier (T_... aus
- * der Hauptdatei): Er wird als Auswahl an den Prozess geschickt
- * (MSG_GP_SET_TOOL) und sagt gtool.goh, was die Maus als naechstes
- * tut. Dieselben Werkzeuge stehen als Knoepfe in der Leiste; beide
- * Listen haelt der Prozess auf demselben Stand. */
 @object GenItemGroupClass GPToolList2 = {
     GI_comp = @GPT1, @GPT2, @GPT3, @GPT4, @GPT5, @GPT6, @GPT7, @GPT8, @GPT9,
               @GPT10, @GPT11, @GPT12, @GPT13, @GPT14, @GPT15, @GPT16, @GPT17;
@@ -327,23 +294,23 @@
     GIGI_destination = process;
     GIGI_applyMsg = MSG_GP_SET_TOOL;
 }
-@object GenItemClass GPT1 = { GI_visMoniker = 'Z', "Grenze, Zaun, Mauer, Hecke"; GII_identifier = T_LINE; }
-@object GenItemClass GPT2 = { GI_visMoniker = 'T', "Tor"; GII_identifier = T_GATE; }
-@object GenItemClass GPT3 = { GI_visMoniker = 'G', "Geb\212ude"; GII_identifier = T_HOUSE; }
-@object GenItemClass GPT4 = { GI_visMoniker = 'L', "Leitung"; GII_identifier = T_PIPE; }
-@object GenItemClass GPT5 = { GI_visMoniker = 'B', "B\232schung"; GII_identifier = T_SLOPE; }
-@object GenItemClass GPT6 = { GI_visMoniker = 'F', "Fl\212che, rechteckig"; GII_identifier = T_RECT; }
-@object GenItemClass GPT7 = { GI_visMoniker = 'O', "Oval"; GII_identifier = T_OVAL; }
-@object GenItemClass GPT8 = { GI_visMoniker = 'r', "Freihandfl\212che"; GII_identifier = T_FREE; }
-@object GenItemClass GPT9 = { GI_visMoniker = 'V', "Vieleck"; GII_identifier = T_POLY; }
-@object GenItemClass GPT10 = { GI_visMoniker = 'U', "Umschlossene Fl\212che f\237llen"; GII_identifier = T_FILL; }
-@object GenItemClass GPT11 = { GI_visMoniker = 'W', "Weg, gerade"; GII_identifier = T_PATH; }
-@object GenItemClass GPT12 = { GI_visMoniker = 'g', "Weg, geschwungen"; GII_identifier = T_CURVE; }
-@object GenItemClass GPT13 = { GI_visMoniker = 'P', "Pflanze oder Ausstattung"; GII_identifier = T_SYMBOL; }
-@object GenItemClass GPT14 = { GI_visMoniker = 'i', "Pflanzreihe"; GII_identifier = T_ROW; }
-@object GenItemClass GPT15 = { GI_visMoniker = 's', "Beschriften"; GII_identifier = T_LABEL; }
-@object GenItemClass GPT16 = { GI_visMoniker = 'M', "Ma\247"; GII_identifier = T_DIM; }
-@object GenItemClass GPT17 = { GI_visMoniker = 'H', "H\232henpunkt"; GII_identifier = T_LEVEL; }
+@object GenItemClass GPT1 = { GI_visMoniker = 'Z', "Grenze, Zaun, Mauer, Hecke"; GII_identifier = TOOL_LINE; }
+@object GenItemClass GPT2 = { GI_visMoniker = 'T', "Tor"; GII_identifier = TOOL_GATE; }
+@object GenItemClass GPT3 = { GI_visMoniker = 'G', "Geb\212ude"; GII_identifier = TOOL_HOUSE; }
+@object GenItemClass GPT4 = { GI_visMoniker = 'L', "Leitung"; GII_identifier = TOOL_PIPE; }
+@object GenItemClass GPT5 = { GI_visMoniker = 'B', "B\232schung"; GII_identifier = TOOL_SLOPE; }
+@object GenItemClass GPT6 = { GI_visMoniker = 'F', "Fl\212che, rechteckig"; GII_identifier = TOOL_RECT; }
+@object GenItemClass GPT7 = { GI_visMoniker = 'O', "Oval"; GII_identifier = TOOL_OVAL; }
+@object GenItemClass GPT8 = { GI_visMoniker = 'r', "Freihandfl\212che"; GII_identifier = TOOL_FREE; }
+@object GenItemClass GPT9 = { GI_visMoniker = 'V', "Vieleck"; GII_identifier = TOOL_POLY; }
+@object GenItemClass GPT10 = { GI_visMoniker = 'U', "Umschlossene Fl\212che f\237llen"; GII_identifier = TOOL_FILL; }
+@object GenItemClass GPT11 = { GI_visMoniker = 'W', "Weg, gerade"; GII_identifier = TOOL_PATH; }
+@object GenItemClass GPT12 = { GI_visMoniker = 'g', "Weg, geschwungen"; GII_identifier = TOOL_CURVE; }
+@object GenItemClass GPT13 = { GI_visMoniker = 'P', "Pflanze oder Ausstattung"; GII_identifier = TOOL_SYMBOL; }
+@object GenItemClass GPT14 = { GI_visMoniker = 'i', "Pflanzreihe"; GII_identifier = TOOL_ROW; }
+@object GenItemClass GPT15 = { GI_visMoniker = 's', "Beschriften"; GII_identifier = TOOL_LABEL; }
+@object GenItemClass GPT16 = { GI_visMoniker = 'M', "Ma\247"; GII_identifier = TOOL_DIMENSION; }
+@object GenItemClass GPT17 = { GI_visMoniker = 'H', "H\232henpunkt"; GII_identifier = TOOL_LEVEL; }
 
 /* Einstellungen; dieselben Listen gibt es als Knoepfe in der Leiste, siehe
  * SyncSettings() in gcmd.goh */
@@ -351,13 +318,6 @@
     GI_comp = @GPScaleMenu, @GPGridMenu, @GPSnapMenu, @GPOptMenu;
     GII_visibility = GIV_SUB_GROUP;
 }
-/* Einstellungen als Auswahlmenues: Der GII_identifier ist hier kein
- * blossser Zaehler, sondern der wirkliche Wert (Massstab, Gitter- und
- * Einrastweite in Millimetern, Vorgaben als OP_...-Bits). Darum kann
- * gcmd.goh die Auswahl ohne Umrechnung uebernehmen, und die Leiste
- * mit denselben Werten laesst sich einfach gleichstellen. Die
- * GIGI_selection bzw. Vorgabe am Listenobjekt ist der Startwert,
- * bevor ein Dokument etwas anderes vorgibt. */
 @object GenInteractionClass GPScaleMenu = {
     GI_visMoniker = 'M', "Ma\247stab";
     GI_comp = @GPScaleList;
@@ -365,7 +325,7 @@
 }
 @object GenItemGroupClass GPScaleList = {
     GI_comp = @GPS0, @GPS1, @GPS2, @GPS3, @GPS4, @GPS5, @GPS6, @GPS7;
-    GIGI_selection = DEF_SCALE;
+    GIGI_selection = DEFAULT_SCALE;
     GIGI_destination = process;
     GIGI_applyMsg = MSG_GP_SET_SCALE;
 }
@@ -419,32 +379,23 @@
 }
 @object GenBooleanGroupClass GPOptList = {
     GI_comp = @GPO0, @GPO1, @GPO2, @GPO3, @GPO4, @GPO5, @GPO6;
-    GBGI_selectedBooleans = OP_DEFAULT;
+    GBGI_selectedBooleans = OPTION_DEFAULT;
     GBGI_destination = process;
     GBGI_applyMsg = MSG_GP_SET_OPTS;
 }
-@object GenBooleanClass GPO0 = { GI_visMoniker = 'N', "Nur rechtwinklig zeichnen"; GBI_identifier = OP_ORTHO; }
-@object GenBooleanClass GPO1 = { GI_visMoniker = 'L', "An Linien und Ecken fangen"; GBI_identifier = OP_SNAP; }
-@object GenBooleanClass GPO2 = { GI_visMoniker = 'H', "An Haus und Mauer r\237cken"; GBI_identifier = OP_TOWALL; }
-@object GenBooleanClass GPO3 = { GI_visMoniker = 'F', "Neue Fl\212chen beschriften"; GBI_identifier = OP_LABEL; }
-@object GenBooleanClass GPO4 = { GI_visMoniker = 'Q', "Quadratmeter dazuschreiben"; GBI_identifier = OP_AREA; }
-@object GenBooleanClass GPO5 = { GI_visMoniker = 'M', "Muster in Fl\212chen"; GBI_identifier = OP_TEXTURE; }
-@object GenBooleanClass GPO6 = { GI_visMoniker = 'b', "Farbig zeichnen"; GBI_identifier = OP_COLOR; }
+@object GenBooleanClass GPO0 = { GI_visMoniker = 'N', "Nur rechtwinklig zeichnen"; GBI_identifier = OPTION_ORTHO; }
+@object GenBooleanClass GPO1 = { GI_visMoniker = 'L', "An Linien und Ecken fangen"; GBI_identifier = OPTION_SNAP; }
+@object GenBooleanClass GPO2 = { GI_visMoniker = 'H', "An Haus und Mauer r\237cken"; GBI_identifier = OPTION_SNAP_TO_WALL; }
+@object GenBooleanClass GPO3 = { GI_visMoniker = 'F', "Neue Fl\212chen beschriften"; GBI_identifier = OPTION_LABEL; }
+@object GenBooleanClass GPO4 = { GI_visMoniker = 'Q', "Quadratmeter dazuschreiben"; GBI_identifier = OPTION_AREA; }
+@object GenBooleanClass GPO5 = { GI_visMoniker = 'M', "Muster in Fl\212chen"; GBI_identifier = OPTION_TEXTURE; }
+@object GenBooleanClass GPO6 = { GI_visMoniker = 'b', "Farbig zeichnen"; GBI_identifier = OPTION_COLOR; }
 
 @end PlanUI;
 
 /***********************************************************************
  *              Dialoge
  ***********************************************************************/
-/* Die Dialoge sind reine Eingabe: Sie sammeln Zahlen und Auswahl,
- * ausgewertet wird erst beim Knopf "Uebernehmen" bzw. "Einsetzen"
- * in gcmd.goh (Nachrichten MSG_GP_..._APPLY). Darum kann man einen
- * Dialog abbrechen, ohne dass sich am Plan etwas aendert, und die
- * Pruefung der Werte (zu klein, zu gross) steht an einer Stelle
- * im Prozess statt in jedem Feld.
- * Die Dialoge folgen den Arbeitsschritten: nach Mass einsetzen,
- * Linie nach Mass, Hoehe und Boeschung, Sonne und Schatten, Katalog,
- * Plan einrichten und das Berichtsfenster fuer Liste und Abstaende. */
 @start PlanDlgUI;
 
 /* Nach Mass: Grundstueck, Gebaeude oder Flaeche mit eingetippten Massen;
@@ -664,14 +615,6 @@
 
 /* Katalog: Gruppe und Stueck waehlen, Groesse anpassen, dann ins Blatt
  * klicken. Das Fenster kann offen bleiben. */
-/* Das Auswahlfenster arbeitet mit einer dynamischen Liste: Sie kennt
- * nur die Zahl der Zeilen und fragt den Prozess bei Bedarf nach dem
- * Namen einer Zeile (MSG_GP_SYM_QUERY in gcmd.goh). So steht die
- * Namensliste nur einmal im Programm (StrSyms in gsym.goh) statt
- * als hundert Menuepunkte in der Oberflaeche. Die Vorschau daneben
- * zeichnet das gewaehlte Stueck in der eingestellten Groesse.
- * Bei Pflanzen kommt die Angabe aus StrInfo dazu (Hoehe, Abstand),
- * damit man im Katalog schon sieht, ob das Stueck an die Stelle passt. */
 @object GenInteractionClass GPSymDialog = {
     GI_visMoniker = "Katalog: Pflanzen und Ausstattung";
     GI_comp = @GPYCatBox, @GPYMain, @GPYInfo, @GPYNote;
@@ -724,7 +667,7 @@
     GVI_attrs = @default & ~GVA_FOCUSABLE;
     GVI_horizAttrs = @default | GVDA_NO_LARGER_THAN_CONTENT | GVDA_NO_SMALLER_THAN_CONTENT;
     GVI_vertAttrs = @default | GVDA_NO_LARGER_THAN_CONTENT | GVDA_NO_SMALLER_THAN_CONTENT;
-    HINT_FIXED_SIZE = { SST_PIXELS | PREV_W, SST_PIXELS | PREV_H, 0 };
+    HINT_FIXED_SIZE = { SST_PIXELS | PREVIEW_WIDTH, SST_PIXELS | PREVIEW_HEIGHT, 0 };
 }
 @object GenValueClass GPYWidth = {
     GI_visMoniker = 'B', "Breite (cm):";
@@ -807,12 +750,12 @@
 }
 @object GenBooleanGroupClass GPFOpts = {
     GI_comp = @GPFO1, @GPFO2, @GPFO3;
-    GBGI_selectedBooleans = FO_DEFAULT;
+    GBGI_selectedBooleans = FRAME_OPTION_DEFAULT;
     HINT_ORIENT_CHILDREN_VERTICALLY;
 }
-@object GenBooleanClass GPFO1 = { GI_visMoniker = "Legende";          GBI_identifier = FO_LEGEND; }
-@object GenBooleanClass GPFO2 = { GI_visMoniker = "Nordpfeil";        GBI_identifier = FO_NORTH; }
-@object GenBooleanClass GPFO3 = { GI_visMoniker = "Ma\247stabsleiste"; GBI_identifier = FO_BAR; }
+@object GenBooleanClass GPFO1 = { GI_visMoniker = "Legende";          GBI_identifier = FRAME_OPTION_LEGEND; }
+@object GenBooleanClass GPFO2 = { GI_visMoniker = "Nordpfeil";        GBI_identifier = FRAME_OPTION_NORTH; }
+@object GenBooleanClass GPFO3 = { GI_visMoniker = "Ma\247stabsleiste"; GBI_identifier = FRAME_OPTION_BAR; }
 @object GenInteractionClass GPFFields = {
     GI_comp = @GPFTitle, @GPFObject, @GPFOwner, @GPFNumber, @GPFAuthor,
               @GPFDate;
@@ -936,9 +879,6 @@
 
 @end PlanDlgUI;
 
-/* Eigener Block fuer die Katalog-Vorschau: Sie muss in einem eigenen
- * Ressourcenblock stehen, weil sie im UI-Thread zeichnet und ihre
- * Groesse selbst meldet (GPrevClass in gsym.goh). */
 @start PrevUI;
 @object GPrevClass GPYPreview = {}
 @end PrevUI;

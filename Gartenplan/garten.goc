@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  PROJEKT:   Gartenplan 1.0.2 fuer FreeGEOS
  *  DATEI:     garten.goc  -  Hauptdatei: Typen, Klassen, Variablen,
  *                            Programm- und Dokumentobjekte
  *
@@ -61,7 +61,7 @@
  *  MASSE
  *    In der Wirklichkeit wird in ganzen Millimetern gerechnet (sdword),
  *    auf dem Blatt in Punkten mit 16 Bit Nachkomma (WWFixedAsDWord), in
- *    Grafikfolgen in 1/16 Punkt (sword, siehe UN in gobj.goh).
+ *    Grafikfolgen in 1/16 Punkt (sword, siehe UnitsFromFixed in gobj.goh).
  *    PtFromMm() und MmFromPt() rechnen mit dem Massstab um.
  *
  *  Umlaute in C-Texten im GEOS-Zeichensatz: \212 = ae, \232 = oe,
@@ -100,119 +100,119 @@
 /***********************************************************************
  *              Konstanten
  ***********************************************************************/
-#define MANUF_ID        16506           /* Hersteller-ID von Johannes Moeller */
+#define OWN_MANUFACTURER_ID        16506           /* Hersteller-ID von Johannes Moeller */
 #define DOC_TOKEN       "GARD"          /* Kennung der Gartenplaene */
 
 #define PROTO_MAJOR     1               /* Fassung des Dokumentformats */
 #define PROTO_MINOR     0
 
 #define RULER_SIZE      15              /* Breite der Lineale (Bildpunkte) */
-#define DEF_WIDTH       1191            /* Vorgabe: DIN A3 quer (Punkte) */
-#define DEF_HEIGHT      842
-#define DEF_MARGIN      20              /* Vorgabe: Rand des Blatts */
-#define DEF_SCALE       100             /* Vorgabe: Massstab 1:100 */
+#define DEFAULT_WIDTH       1191            /* Vorgabe: DIN A3 quer (Punkte) */
+#define DEFAULT_HEIGHT      842
+#define DEFAULT_MARGIN      20              /* Vorgabe: TextureRandom des Blatts */
+#define DEFAULT_SCALE       100             /* Vorgabe: Massstab 1:100 */
 
 /* ---- Werkzeuge der Leiste "Garten" ---- */
-#define T_NONE          0               /* keins: GeoDraw-Werkzeug aktiv */
-#define T_LINE          1               /* Grenze, Zaun, Mauer, Hecke ziehen */
-#define T_GATE          2               /* Tor in Zaun, Mauer oder Hecke */
-#define T_HOUSE         3               /* Gebaeude aufziehen */
-#define T_PIPE          4               /* Leitung ziehen */
-#define T_SLOPE         5               /* Boeschung ziehen */
-#define T_RECT          6               /* Flaeche: Rechteck */
-#define T_OVAL          7               /* Flaeche: Oval */
-#define T_FREE          8               /* Flaeche: freihaendig */
-#define T_POLY          9               /* Flaeche: Vieleck, Ecke fuer Ecke */
-#define T_FILL          10              /* Flaeche zwischen Grenzen fuellen */
-#define T_PATH          11              /* gerader Weg */
-#define T_CURVE         12              /* geschwungener Weg */
-#define T_SYMBOL        13              /* Pflanze oder Ausstattung */
-#define T_ROW           14              /* Reihe davon */
-#define T_LABEL         15              /* Name und Flaeche anschreiben */
-#define T_DIM           16              /* Mass ziehen */
-#define T_LEVEL         17              /* Hoehenpunkt */
-#define NTOOLS          18
+#define TOOL_NONE          0               /* keins: GeoDraw-Werkzeug aktiv */
+#define TOOL_LINE          1               /* Grenze, Zaun, Mauer, Hecke ziehen */
+#define TOOL_GATE          2               /* Tor in Zaun, Mauer oder Hecke */
+#define TOOL_HOUSE         3               /* Gebaeude aufziehen */
+#define TOOL_PIPE          4               /* Leitung ziehen */
+#define TOOL_SLOPE         5               /* Boeschung ziehen */
+#define TOOL_RECT          6               /* Flaeche: Rechteck */
+#define TOOL_OVAL          7               /* Flaeche: Oval */
+#define TOOL_FREE          8               /* Flaeche: freihaendig */
+#define TOOL_POLY          9               /* Flaeche: Vieleck, Ecke fuer Ecke */
+#define TOOL_FILL          10              /* Flaeche zwischen Grenzen fuellen */
+#define TOOL_PATH          11              /* gerader Weg */
+#define TOOL_CURVE         12              /* geschwungener Weg */
+#define TOOL_SYMBOL        13              /* Pflanze oder Ausstattung */
+#define TOOL_ROW           14              /* Reihe davon */
+#define TOOL_LABEL         15              /* Name und Flaeche anschreiben */
+#define TOOL_DIMENSION           16              /* Mass ziehen */
+#define TOOL_LEVEL         17              /* Hoehenpunkt */
+#define TOOL_COUNT          18
 
 /* ---- Werkzeuggruppen, siehe gbar.goh ---- */
-#define BK_BORDER       0
-#define BK_AREA         1
-#define BK_PLANT        2
-#define BK_TEXT         3
-#define BK_DIALOG       4
-#define BK_PLAN         5
-#define BK_SETLINE      6
-#define BK_SETAREA      7
-#define BK_SETPLAN      8
+#define BAR_KIND_BORDER       0
+#define BAR_KIND_AREA         1
+#define BAR_KIND_PLANT        2
+#define BAR_KIND_TEXT         3
+#define BAR_KIND_DIALOG       4
+#define BAR_KIND_PLAN         5
+#define BAR_KIND_SET_LINE      6
+#define BAR_KIND_SET_AREA      7
+#define BAR_KIND_SET_PLAN      8
 
-/* ---- Arten von Linien (Tabelle lineTab in gobj.goh) ---- */
-#define LK_BORDER       0               /* Grundstuecksgrenze */
-#define LK_WOOD         1               /* Holzzaun */
-#define LK_WIRE         2               /* Drahtzaun */
-#define LK_WALL         3               /* Mauer */
-#define LK_HEDGE        4               /* Hecke */
-#define LK_SCREEN       5               /* Sichtschutz */
-#define LK_STONE        6               /* Trockenmauer */
-#define LK_EDGE         7               /* Beeteinfassung */
-#define NLINES          8
-#define WK_HOUSE        0x40            /* nur zum Fangen: Kante eines Gebaeudes */
-#define WK_AREA         0x80            /* ... einer rechteckigen Flaeche */
+/* ---- Arten von Linien (Tabelle lineKindTable in gobj.goh) ---- */
+#define LINE_KIND_BORDER       0               /* Grundstuecksgrenze */
+#define LINE_KIND_WOOD         1               /* Holzzaun */
+#define LINE_KIND_WIRE         2               /* Drahtzaun */
+#define LINE_KIND_WALL         3               /* Mauer */
+#define LINE_KIND_HEDGE        4               /* Hecke */
+#define LINE_KIND_SCREEN       5               /* Sichtschutz */
+#define LINE_KIND_STONE        6               /* Trockenmauer */
+#define LINE_KIND_EDGE         7               /* Beeteinfassung */
+#define LINE_KIND_COUNT          8
+#define WALL_KIND_HOUSE        0x40            /* nur zum Fangen: Kante eines Gebaeudes */
+#define WALL_KIND_AREA         0x80            /* ... einer rechteckigen Flaeche */
 
 /* ---- Leitungen ---- */
-#define NPIPES          4               /* Wasser, Abwasser, Strom, Tropfschlauch */
+#define PIPE_KIND_COUNT          4               /* Wasser, Abwasser, Strom, Tropfschlauch */
 
 /* ---- Arten von Toren ---- */
-#define DK_SINGLE       0               /* Gartentuer */
-#define DK_DOUBLE       1               /* zweifluegeliges Tor */
-#define DK_SLIDE        2               /* Schiebetor */
-#define DK_OPEN         3               /* offener Durchgang */
+#define DOOR_SINGLE_GATE       0               /* Gartentuer */
+#define DOOR_DOUBLE_GATE       1               /* zweifluegeliges Tor */
+#define DOOR_SLIDING_GATE        2               /* Schiebetor */
+#define DOOR_OPEN_PASSAGE         3               /* offener Durchgang */
 
-/* ---- Gebaeude (Tabelle houseTab in garea.goh) ---- */
-#define NHOUSES         8
+/* ---- Gebaeude (Tabelle houseKindTable in garea.goh) ---- */
+#define HOUSE_KIND_COUNT         8
 
-/* ---- Arten von Flaechen (Tabelle areaTab in garea.goh) ---- */
-#define AK_LAWN         0               /* Rasen */
-#define AK_MEADOW       1               /* Blumenwiese */
-#define AK_BED          2               /* Staudenbeet */
-#define AK_VEG          3               /* Gemuesebeet */
-#define AK_SHRUB        4               /* Gehoelzflaeche */
-#define AK_COVER        5               /* Bodendecker */
-#define AK_MULCH        6               /* Rindenmulch */
-#define AK_GRAVEL       7               /* Kies */
-#define AK_PAVE         8               /* Pflaster */
-#define AK_SLAB         9               /* Platten */
-#define AK_DECK         10              /* Holzdeck */
-#define AK_SAND         11              /* Sand */
-#define AK_WATER        12              /* Wasser */
-#define AK_SOIL         13              /* offener Boden */
-#define AK_TAR          14              /* Asphalt, Beton */
-#define NAREAS          15              /* hoechstens 16, siehe MARK_AREA */
+/* ---- Arten von Flaechen (Tabelle areaKindTable in garea.goh) ---- */
+#define AREA_KIND_LAWN         0               /* Rasen */
+#define AREA_KIND_MEADOW       1               /* Blumenwiese */
+#define AREA_KIND_BED          2               /* Staudenbeet */
+#define AREA_KIND_VEGETABLE          3               /* Gemuesebeet */
+#define AREA_KIND_SHRUB        4               /* Gehoelzflaeche */
+#define AREA_KIND_COVER        5               /* Bodendecker */
+#define AREA_KIND_MULCH        6               /* Rindenmulch */
+#define AREA_KIND_GRAVEL       7               /* Kies */
+#define AREA_KIND_PAVE         8               /* Pflaster */
+#define AREA_KIND_SLAB         9               /* Platten */
+#define AREA_KIND_DECK         10              /* Holzdeck */
+#define AREA_KIND_SAND         11              /* Sand */
+#define AREA_KIND_WATER        12              /* Wasser */
+#define AREA_KIND_SOIL         13              /* offener Boden */
+#define AREA_KIND_TAR          14              /* Asphalt, Beton */
+#define AREA_KIND_COUNT          15              /* hoechstens 16, siehe MARK_AREA */
 
-/* ---- Schalter im Menue Garten (opts) ---- */
-#define OP_ORTHO        0x0001          /* nur waagrecht/senkrecht */
-#define OP_SNAP         0x0002          /* an Grenzen, Gebaeuden, Flaechen fangen */
-#define OP_TOWALL       0x0004          /* Ausstattung an Haus und Mauer ruecken */
-#define OP_LABEL        0x0008          /* neue Flaechen beschriften */
-#define OP_COLOR        0x0010          /* farbig, sonst weiss gefuellt */
-#define OP_TEXTURE      0x0020          /* Flaechen mit Muster */
-#define OP_AREA         0x0040          /* Quadratmeter zum Namen */
-#define OP_DEFAULT      (OP_SNAP | OP_COLOR | OP_TEXTURE | OP_AREA)
+/* ---- Schalter im Menue Garten (planOptions) ---- */
+#define OPTION_ORTHO        0x0001          /* nur waagrecht/senkrecht */
+#define OPTION_SNAP         0x0002          /* an Grenzen, Gebaeuden, Flaechen fangen */
+#define OPTION_SNAP_TO_WALL       0x0004          /* Ausstattung an Haus und Mauer ruecken */
+#define OPTION_LABEL        0x0008          /* neue Flaechen beschriften */
+#define OPTION_COLOR        0x0010          /* farbig, sonst weiss gefuellt */
+#define OPTION_TEXTURE      0x0020          /* Flaechen mit Muster */
+#define OPTION_AREA         0x0040          /* Quadratmeter zum Namen */
+#define OPTION_DEFAULT      (OPTION_SNAP | OPTION_COLOR | OPTION_TEXTURE | OPTION_AREA)
 
 /* ---- Bestandteile des Plankopfs (Dialog "Plan einrichten") ---- */
-#define FO_LEGEND       0x0001          /* Legende */
-#define FO_NORTH        0x0002          /* Nordpfeil */
-#define FO_BAR          0x0004          /* Massstabsleiste */
-#define FO_ANY          0x8000          /* Plan ist eingerichtet */
-#define FO_DEFAULT      (FO_LEGEND | FO_NORTH | FO_BAR)
+#define FRAME_OPTION_LEGEND       0x0001          /* Legende */
+#define FRAME_OPTION_NORTH        0x0002          /* Nordpfeil */
+#define FRAME_OPTION_BAR          0x0004          /* Massstabsleiste */
+#define FRAME_OPTION_ANY          0x8000          /* Plan ist eingerichtet */
+#define FRAME_OPTION_DEFAULT      (FRAME_OPTION_LEGEND | FRAME_OPTION_NORTH | FRAME_OPTION_BAR)
 
 /* ---- Teile des Rahmens (Nummer zur Marke MARK_FRAME) ---- */
-#define FR_LINE         0               /* Linien und feste Texte */
-#define FR_TITLE        1               /* Ueberschrift */
-#define FR_NORTH        2               /* Nordpfeil */
-#define FR_BAR          3               /* Massstabsleiste */
-#define FR_DATA         10              /* Planangaben 10, 11, ... */
-#define FR_NDATA        6               /* Grundstueck, Bauherr, Plan-Nr.,
+#define FRAME_LINE         0               /* Linien und feste Texte */
+#define FRAME_TITLE        1               /* Ueberschrift */
+#define FRAME_NORTH        2               /* Nordpfeil */
+#define FRAME_BAR          3               /* Massstabsleiste */
+#define FRAME_DATA         10              /* Planangaben 10, 11, ... */
+#define FRAME_DATA_COUNT        6               /* Grundstueck, Bauherr, Plan-Nr.,
                                          * Bearbeiter, Datum, Massstab */
-#define FR_SCALE        5               /* davon der Massstab */
+#define FRAME_SCALE        5               /* davon der Massstab */
 #define FIELD_LEN       41              /* Laenge der Eingabefelder + 1 */
 #define TITLE_LEN       61
 #define EMPTY_FIELD     "________"      /* leere Planangabe */
@@ -222,33 +222,33 @@
  * Der Nachkommateil (16 Bit) sagt, was es genau ist. Andere Zahlen als in
  * GeoGrundriss und Rettungsplan, damit kopierte Teile nicht verwechselt
  * werden. NIE aendern: Die Marken stehen in gespeicherten Plaenen. */
-#define MARK_LINE       301             /* Grenze, Zaun ...: Art LK_... */
+#define MARK_LINE       301             /* Grenze, Zaun ...: Art LINE_KIND_... */
 #define MARK_PIPE       302             /* Leitung: Art */
-#define MARK_GATE       303             /* erstes Teil eines Tors: Art DK_... */
+#define MARK_GATE       303             /* erstes Teil eines Tors: Art DOOR_... */
 #define MARK_HOUSE      304             /* Gebaeude: Art */
-#define MARK_AREA       305             /* Flaeche: Art AK_... in den oberen 4
+#define MARK_AREA       305             /* Flaeche: Art AREA_KIND_... in den oberen 4
                                          * Bit, darunter der Fuellgrad ihres
                                          * umschliessenden Rechtecks in
                                          * 1/4095; so laesst sich die Flaeche
                                          * auch nach dem Vergroessern
                                          * ausrechnen */
-#define MARK_SYMBOL     306             /* Katalog: Nummer in syms[] */
+#define MARK_SYMBOL     306             /* Katalog: Nummer in catalogPieces[] */
 #define MARK_DIM        307             /* erstes Teil einer Masslinie */
 #define MARK_LABEL      308             /* Beschriftung */
 #define MARK_LEVEL      309             /* Hoehenpunkt */
 #define MARK_SLOPE      310             /* Boeschung */
 #define MARK_SHADOW     311             /* alle Schatten in einem Stueck */
-#define MARK_FRAME      312             /* Plankopf, FR_... */
+#define MARK_FRAME      312             /* Plankopf, FRAMELEMENT_... */
 #define MARK_LEGEND     313             /* Legende */
-#define AREA_KIND(id)   ((id) >> 12)
-#define AREA_FULL       4095            /* Fuellgrad 1 */
+#define AreaKindOfMark(id)   ((id) >> 12)
+#define AREA_FILL_FULL       4095            /* Fuellgrad 1 */
 
-#define MAXWALL         240             /* so viele Linien werden gefangen */
-#define MAXPOLY         100             /* Ecken eines Vielecks */
-#define SNAP_PT         7               /* Fangweite in Punkten auf dem Blatt */
-#define ATTR_CHUNK      0x10            /* Attributtabelle in ihrem VM-Block */
-#define PREV_W          150             /* Groesse der Vorschau */
-#define PREV_H          110
+#define WALL_MAX         240             /* so viele Linien werden gefangen */
+#define POLYGON_POINT_MAX         100             /* Ecken eines Vielecks */
+#define SNAP_TOLERANCE_PT         7               /* Fangweite in Punkten auf dem Blatt */
+#define ATTRIBUTE_CHUNK_SIZE      0x10            /* Attributtabelle in ihrem VM-Block */
+#define PREVIEW_WIDTH          150             /* Groesse der Vorschau */
+#define PREVIEW_HEIGHT          110
 
 /***********************************************************************
  *              Typen
@@ -257,16 +257,16 @@
 /* ein Punkt oder Vektor auf dem Blatt, in Punkten (16.16) */
 typedef struct {
     WWFixedAsDWord x, y;
-} FPt;
+} FixedPoint;
 
 /* eine Linie (Zaun, Mauer, Hausseite ...), wie sie zum Fangen und Rechnen
  * gebraucht wird */
 typedef struct {
-    word kind;                          /* LK_..., WK_HOUSE oder WK_AREA */
-    FPt  a, b;                          /* Anfang und Ende der Mittellinie */
-    FPt  u;                             /* Richtung a -> b, Laenge 1 */
-    WWFixedAsDWord len;                 /* Laenge */
-    WWFixedAsDWord th;                  /* Dicke */
+    word kind;                          /* LINE_KIND_..., WALL_KIND_HOUSE oder WALL_KIND_AREA */
+    FixedPoint start, end;                          /* Anfang und Ende der Mittellinie */
+    FixedPoint direction;                             /* Richtung a -> b, Laenge 1 */
+    WWFixedAsDWord length;                 /* Laenge */
+    WWFixedAsDWord thickness;                  /* Dicke */
 } Wall;
 
 /* Linienattribute eines Zeichenobjekts, wie sie die GrObj-Bibliothek
@@ -276,7 +276,7 @@ typedef struct {
 typedef struct {
     StyleSheetElementHeader LA_style;
     byte           LA_r, LA_g, LA_b;    /* Farbe */
-    LineEnd        LA_end;              /* Linienende LE_... */
+    LineEnd        LA_end;              /* Linienende LELEMENT_... */
     LineJoin       LA_join;
     WWFixed        LA_width;            /* Linienstaerke in Punkten */
     SystemDrawMask LA_mask;             /* Raster, SDM_0 = keine Linie */
@@ -376,8 +376,8 @@ typedef struct {
  * Nordrichtung und Rahmen stehen als Objektvariablen im Blatt und damit in der
  * Dokumentdatei. */
 @class GBodyClass, GrObjBodyClass;
-    @instance word GBI_scale = DEF_SCALE;
-    @instance word GBI_frame = 0;               /* FO_..., 0 = kein Rahmen */
+    @instance word GBI_scale = DEFAULT_SCALE;
+    @instance word GBI_frame = 0;               /* FRAME_OPTION_..., 0 = kein Rahmen */
     @instance word GBI_north = 0;               /* Norden: Grad im Uhrzeigersinn
                                                  * von oben auf dem Blatt */
     @instance word GBI_spare[8];                /* fuer spaetere Fassungen */
@@ -398,7 +398,7 @@ typedef struct {
 /* Steuerung einer Werkzeuggruppe der Leiste "Garten" (gbar.goh) */
 @class GBarClass, GenControlClass;
     @message void MSG_GBR_REFRESH();            /* augenblickliche Wahl zeigen */
-    @instance word GBRI_kind = BK_BORDER;
+    @instance word GBRI_kind = BAR_KIND_BORDER;
 @endc;
 
 @classdecl GProcessClass, neverSaved;
@@ -412,49 +412,49 @@ typedef struct {
 /***********************************************************************
  *              Globale Variablen (Prozess-Thread)
  ***********************************************************************/
-static optr  gBody    = NullOptr;       /* Zeichenblatt des aktiven Dokuments */
-static optr  gDoc     = NullOptr;       /* sein Dokumentobjekt */
-static optr  undoLast = NullOptr;       /* letztes Objekt vor dem Schritt, siehe gobj.goh */
-static word  gScale   = DEF_SCALE;      /* sein Massstab (100 = 1:100) */
+static optr  activeBody    = NullOptr;       /* Zeichenblatt des aktiven Dokuments */
+static optr  activeDocument     = NullOptr;       /* sein Dokumentobjekt */
+static optr  undoLastObject = NullOptr;       /* letztes Objekt vor dem Schritt, siehe gobj.goh */
+static word  activeScale   = DEFAULT_SCALE;      /* sein Massstab (100 = 1:100) */
 
-static word  curTool  = T_NONE;         /* Werkzeug der Leiste "Garten" T_... */
-static Boolean toolBusy = FALSE;        /* wir stellen gerade selbst um */
+static word  currentTool  = TOOL_NONE;         /* Werkzeug der Leiste "Garten" TOOL_... */
+static Boolean toolSwitching = FALSE;        /* wir stellen gerade selbst um */
 
 /* ---- Vorgaben der Werkzeuge ---- */
-static word  lineKind = LK_BORDER;
-static word  gateKind = DK_SINGLE;
-static word  gateMm   = 1000;           /* lichte Breite neuer Tore */
-static word  houseKind = 0;
-static word  pipeKind = 0;
-static word  areaKind = AK_LAWN;
-static word  pathKind = AK_GRAVEL;      /* Belag der Wege, auch AK_... */
-static word  pathMm   = 1200;           /* Breite der Wege */
-static word  rowCm    = 0;              /* Pflanzabstand, 0 = nach Pflanzenbreite */
-static sword levelCm  = 0;              /* Hoehe des naechsten Hoehenpunkts */
-static word  slopeCm  = 100;            /* Breite der Boeschung */
+static word  chosenLineKind = LINE_KIND_BORDER;
+static word  chosenGateKind = DOOR_SINGLE_GATE;
+static word  gateWidthMm   = 1000;           /* lichte Breite neuer Tore */
+static word  chosenHouseKind = 0;
+static word  chosenPipeKind = 0;
+static word  chosenAreaKind = AREA_KIND_LAWN;
+static word  chosenPathKind = AREA_KIND_GRAVEL;      /* Belag der Wege, auch AREA_KIND_... */
+static word  pathWidthMm   = 1200;           /* Breite der Wege */
+static word  rowSpacingCm    = 0;              /* Pflanzabstand, 0 = nach Pflanzenbreite */
+static sword nextLevelCm  = 0;              /* Hoehe des naechsten Hoehenpunkts */
+static word  slopeWidthCm  = 100;            /* Breite der Boeschung */
 
-static word  snapMm   = 100;            /* Fangraster fuer Laengen */
-static word  gridMm   = 1000;           /* sichtbares Gitter, 0 = keins */
-static word  opts     = OP_DEFAULT;
+static word  snapGridMm   = 100;            /* Fangraster fuer Laengen */
+static word  visibleGridMm   = 1000;           /* sichtbares Gitter, 0 = keins */
+static word  planOptions     = OPTION_DEFAULT;
 
 /* ---- Katalog ---- */
-static word  symCat   = 0;              /* Gruppe */
-static word  symId    = 0;              /* Nummer in syms[] */
-static word  symW     = 0;              /* Breite und Tiefe in cm */
-static word  symH     = 0;
-static word  symRot   = 0;              /* Drehung 0/90/180/270 */
+static word  chosenCategory   = 0;              /* Gruppe */
+static word  chosenSymbolId    = 0;              /* Nummer in catalogPieces[] */
+static word  chosenWidthCm     = 0;              /* Breite und Tiefe in cm */
+static word  chosenDepthCm     = 0;
+static word  chosenRotation   = 0;              /* Drehung 0/90/180/270 */
 
-static Wall  walls[MAXWALL];            /* Linien des Blatts (CollectWalls) */
-static word  nWalls   = 0;
+static Wall  planWalls[WALL_MAX];            /* Linien des Blatts (CollectWalls) */
+static word  wallCount   = 0;
 
-static FPt   poly[MAXPOLY];             /* Vieleck, an dem gerade gebaut wird */
-static word  nPoly    = 0;
-static Boolean polyOn = FALSE;          /* Vieleck-Werkzeug: Ecken sind gesetzt */
+static FixedPoint   currentPolygon[POLYGON_POINT_MAX];             /* Vieleck, an dem gerade gebaut wird */
+static word  polygonPointCount    = 0;
+static Boolean polygonActive = FALSE;          /* Vieleck-Werkzeug: Ecken sind gesetzt */
 
-static FPt   lastEnd  = { 0, 0 };       /* Ende der letzten Linie */
-static Boolean haveLast = FALSE;
-static FPt   pathEnd  = { 0, 0 };       /* Ende des letzten Wegstuecks */
-static Boolean havePath = FALSE;
+static FixedPoint   lastWallEnd  = { 0, 0 };       /* Ende der letzten Linie */
+static Boolean haveLastWallEnd = FALSE;
+static FixedPoint   lastPathEnd  = { 0, 0 };       /* Ende des letzten Wegstuecks */
+static Boolean haveLastPathEnd = FALSE;
 
 /***********************************************************************
  *              Programmobjekt
@@ -556,17 +556,22 @@ static Boolean havePath = FALSE;
 @object GenInteractionClass GDAboutDialog = {
     GI_visMoniker = "Info \237ber Gartenplan";
     GI_comp = @GDAbout1, @GDAbout3, @GDAbout2, @GDAboutLogo, @GDAbout4, @GDAbout5,
-              @GDAboutOK;
+              @GDAbout6, @GDAboutOK;
     GII_visibility = GIV_DIALOG;
     GII_attrs = @default | GIA_MODAL | GIA_NOT_USER_INITIATABLE;
     HINT_CENTER_CHILDREN_HORIZONTALLY;
 }
 @object GenGlyphClass GDAbout1 = { GI_visMoniker = "Gartenplan"; }
 @object GenGlyphClass GDAbout3 = { GI_visMoniker = "Garten- und Landschaftsplaner"; }
-@object GenGlyphClass GDAbout2 = { GI_visMoniker = "Version 1.0"; }
+@object GenGlyphClass GDAbout2 = { GI_visMoniker = "Version 1.0.2"; }
 @object GenGlyphClass GDAboutLogo = { GI_visMoniker = list { @MAboutLogo }; }
 @object GenGlyphClass GDAbout4 = { GI_visMoniker = "2026 \251 by M\232llerjaner"; }
 @object GenGlyphClass GDAbout5 = { GI_visMoniker = "Johannes M\232ller, Syhra"; }
+/* KI-Zeile (Johannes, 28.12.2026): in allen Info-Fenstern exakt dieser
+ * Wortlaut; die englische Fassung steht in englisch/texte.txt. Eigene
+ * Glyphe unter dem Namen, damit das Fenster einfach um eine Zeile
+ * waechst und Logo/OK unveraendert bleiben. */
+@object GenGlyphClass GDAbout6 = { GI_visMoniker = "Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)"; }
 @object GenTriggerClass GDAboutOK = {
     GI_visMoniker = @VMO_CANCEL, "OK";
     GI_attrs = @default | GA_SIGNAL_INTERACTION_COMPLETE;
@@ -616,7 +621,7 @@ static Boolean havePath = FALSE;
 }
 
 @object RulerContentClass GHorizContent = {
-    VI_bounds = { 0, 0, DEF_WIDTH, RULER_SIZE };
+    VI_bounds = { 0, 0, DEFAULT_WIDTH, RULER_SIZE };
     VI_attrs = @default & ~VA_MANAGED;
     VI_optFlags = @default & ~(VOF_GEOMETRY_INVALID | VOF_GEO_UPDATE_PATH);
     VCI_geoAttrs = @default | VCGA_CUSTOM_MANAGE_CHILDREN;
@@ -624,7 +629,7 @@ static Boolean havePath = FALSE;
                  VCNA_WINDOW_COORDINATE_MOUSE_EVENTS;
 }
 @object RulerContentClass GVertContent = {
-    VI_bounds = { 0, 0, RULER_SIZE, DEF_HEIGHT };
+    VI_bounds = { 0, 0, RULER_SIZE, DEFAULT_HEIGHT };
     VI_attrs = @default & ~VA_MANAGED;
     VI_optFlags = @default & ~(VOF_GEOMETRY_INVALID | VOF_GEO_UPDATE_PATH);
     VCI_geoAttrs = @default | VCGA_CUSTOM_MANAGE_CHILDREN;
@@ -674,12 +679,12 @@ static Boolean havePath = FALSE;
     HINT_FIXED_SIZE = { SST_PIXELS | RULER_SIZE, SST_PIXELS | RULER_SIZE, 0 };
 }
 @object RulerViewClass GHorizView = {
-    GVI_docBounds = { 0, 0, DEF_WIDTH, RULER_SIZE };
+    GVI_docBounds = { 0, 0, DEFAULT_WIDTH, RULER_SIZE };
     GVI_vertLink = @GMainView;
     HINT_FIXED_SIZE = { 0, SST_PIXELS | RULER_SIZE, 0 };
 }
 @object RulerViewClass GVertView = {
-    GVI_docBounds = { 0, 0, RULER_SIZE, DEF_HEIGHT };
+    GVI_docBounds = { 0, 0, RULER_SIZE, DEFAULT_HEIGHT };
     GVI_horizLink = @GMainView;
     RVI_attrs = @default & ~RVA_HORIZONTAL;
     HINT_FIXED_SIZE = { SST_PIXELS | RULER_SIZE, 0, 0 };
@@ -692,7 +697,7 @@ static Boolean havePath = FALSE;
     GVI_horizAttrs = @default | GVDA_SCROLLABLE | GVDA_NO_LARGER_THAN_CONTENT;
     GVI_vertAttrs = @default | GVDA_SCROLLABLE | GVDA_NO_LARGER_THAN_CONTENT;
     GVI_increment = { 40, 40 };
-    GVI_docBounds = { 0, 0, DEF_WIDTH, DEF_HEIGHT };
+    GVI_docBounds = { 0, 0, DEFAULT_WIDTH, DEFAULT_HEIGHT };
     GVI_horizLink = @GVertView;
     GVI_vertLink = @GHorizView;
     HINT_DEFAULT_TARGET;
@@ -705,7 +710,7 @@ static Boolean havePath = FALSE;
 @start BodyTempUI, notDetachable;
 
 @object GBodyClass GBodyTemplate = {
-    GBI_bounds = { 0, 0, DEF_WIDTH, DEF_HEIGHT };
+    GBI_bounds = { 0, 0, DEFAULT_WIDTH, DEFAULT_HEIGHT };
     GBI_goam = @GGoamTemplate;
     GBI_ruler = @GHorizRuler;
 }
@@ -716,7 +721,7 @@ static Boolean havePath = FALSE;
 
 /* waagrechtes Lineal: fuehrt Gitter, Hilfslinien und Einheit */
 @object VisRulerClass GHorizRuler = {
-    VI_bounds = { 0, 0, DEF_WIDTH, RULER_SIZE };
+    VI_bounds = { 0, 0, DEFAULT_WIDTH, RULER_SIZE };
     VI_attrs = @default & ~VA_MANAGED;
     VI_optFlags = @default & ~(VOF_GEOMETRY_INVALID | VOF_GEO_UPDATE_PATH);
     VRI_rulerAttrs = VRA_HORIZONTAL | VRA_MASTER | VRA_SHOW_MOUSE |
@@ -727,7 +732,7 @@ static Boolean havePath = FALSE;
     VRI_slave = @GVertRuler;
 }
 @object VisRulerClass GVertRuler = {
-    VI_bounds = { 0, 0, RULER_SIZE, DEF_HEIGHT };
+    VI_bounds = { 0, 0, RULER_SIZE, DEFAULT_HEIGHT };
     VI_attrs = @default & ~VA_MANAGED;
     VI_optFlags = @default & ~(VOF_GEOMETRY_INVALID | VOF_GEO_UPDATE_PATH);
     VRI_rulerAttrs = VRA_SHOW_MOUSE | VRA_SHOW_GUIDES;

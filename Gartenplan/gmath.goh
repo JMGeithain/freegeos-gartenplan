@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Gartenplan 1.0 fuer FreeGEOS
+ *  PROJEKT:   Gartenplan 1.0.2 fuer FreeGEOS
  *  DATEI:     gmath.goh  -  Rechnen: Millimeter <-> Punkte, Laengen,
  *                           Zahlen als Text
  *
@@ -12,7 +12,7 @@
 #pragma code_seg("MathCode")
 
 /* 1 mm auf dem Papier = 2,834646 Punkt, mal 65536 */
-#define PT_PER_MM   185771L
+#define POINTS_PER_MM   185771L
 
 /***********************************************************************
  *              PtFromMm
@@ -25,50 +25,50 @@
  *              langen Waenden kein Millimeter verlorengeht.
  ***********************************************************************/
 static WWFixedAsDWord
-PtFromMm(sdword mm)
+PtFromMm(sdword distanceMm)
 {
-    sdword s = gScale, q, r;
-    Boolean neg = mm < 0;
+    sdword scaleValue = activeScale, quotient, right;
+    Boolean isNegative = distanceMm < 0;
 
-    if (neg) mm = -mm;
-    q = mm / s;
-    r = mm % s;
-    q = q * PT_PER_MM + (r * PT_PER_MM + s / 2) / s;
-    return neg ? -q : q;
+    if (isNegative) distanceMm = -distanceMm;
+    quotient = distanceMm / scaleValue;
+    right = distanceMm % scaleValue;
+    quotient = quotient * POINTS_PER_MM + (right * POINTS_PER_MM + scaleValue / 2) / scaleValue;
+    return isNegative ? -quotient : quotient;
 }
 
 /* Umkehrung: Punkte auf dem Blatt -> Millimeter in Wirklichkeit */
 static sdword
 MmFromPt(WWFixedAsDWord pt)
 {
-    sdword s = gScale, p = (sdword) pt, q, r;
-    Boolean neg = p < 0;
+    sdword scaleValue = activeScale, point = (sdword) pt, quotient, right;
+    Boolean isNegative = point < 0;
 
-    if (neg) p = -p;
-    q = p / PT_PER_MM;
-    r = p % PT_PER_MM;
-    q = q * s + (r * s + PT_PER_MM / 2) / PT_PER_MM;
-    return neg ? -q : q;
+    if (isNegative) point = -point;
+    quotient = point / POINTS_PER_MM;
+    right = point % POINTS_PER_MM;
+    quotient = quotient * scaleValue + (right * scaleValue + POINTS_PER_MM / 2) / POINTS_PER_MM;
+    return isNegative ? -quotient : quotient;
 }
 
 /* auf ein Vielfaches des Fangrasters runden (mm) */
 static sdword
-SnapMm(sdword mm)
+SnapMm(sdword distanceMm)
 {
-    sdword s = snapMm;
+    sdword scaleValue = snapGridMm;
 
-    if (mm < 0) return -(((-mm + s / 2) / s) * s);
-    return ((mm + s / 2) / s) * s;
+    if (distanceMm < 0) return -(((-distanceMm + scaleValue / 2) / scaleValue) * scaleValue);
+    return ((distanceMm + scaleValue / 2) / scaleValue) * scaleValue;
 }
 
 static WWFixedAsDWord
-AbsW(WWFixedAsDWord v)
+AbsoluteFixed(WWFixedAsDWord value)
 {
-    return ((sdword) v < 0) ? -(sdword) v : v;
+    return ((sdword) value < 0) ? -(sdword) value : value;
 }
 
 /***********************************************************************
- *              Hypot
+ *              VectorLength
  ***********************************************************************
  * ZWECK:       Laenge des Vektors (dx, dy).
  * VORGEHEN:    Quadrate wuerden 16.16 sprengen. Deshalb: groessere Seite
@@ -78,30 +78,30 @@ AbsW(WWFixedAsDWord v)
  *              Darum erst mal 4096 nehmen und die Wurzel durch 64 teilen.
  ***********************************************************************/
 static WWFixedAsDWord
-Hypot(WWFixedAsDWord dx, WWFixedAsDWord dy)
+VectorLength(WWFixedAsDWord deltaX, WWFixedAsDWord deltaY)
 {
-    WWFixedAsDWord a = AbsW(dx), b = AbsW(dy), t;
+    WWFixedAsDWord angleValue = AbsoluteFixed(deltaX), bottom = AbsoluteFixed(deltaY), alongDistance;
 
-    if (a < b) { t = a; a = b; b = t; }
-    if (b == 0) return a;
-    t = GrUDivWWFixed(b, a);
-    t = MakeWWFixed(1) + GrMulWWFixed(t, t);            /* 1 bis 2 */
-    return GrMulWWFixed(a, GrSqrRootWWFixed(t << 12) >> 6);
+    if (angleValue < bottom) { alongDistance = angleValue; angleValue = bottom; bottom = alongDistance; }
+    if (bottom == 0) return angleValue;
+    alongDistance = GrUDivWWFixed(bottom, angleValue);
+    alongDistance = MakeWWFixed(1) + GrMulWWFixed(alongDistance, alongDistance);            /* 1 bis 2 */
+    return GrMulWWFixed(angleValue, GrSqrRootWWFixed(alongDistance << 12) >> 6);
 }
 
 /* Skalarprodukt */
 static WWFixedAsDWord
-Dot(FPt *a, FPt *b)
+DotProduct(FixedPoint *startPoint, FixedPoint *endPoint)
 {
-    return GrMulWWFixed(a->x, b->x) + GrMulWWFixed(a->y, b->y);
+    return GrMulWWFixed(startPoint->x, endPoint->x) + GrMulWWFixed(startPoint->y, endPoint->y);
 }
 
 /* Punkt a + t * u */
 static void
-Along(FPt *r, FPt *a, FPt *u, WWFixedAsDWord t)
+PointAlong(FixedPoint *relativePoint, FixedPoint *startPoint, FixedPoint *direction, WWFixedAsDWord alongDistance)
 {
-    r->x = a->x + GrMulWWFixed(u->x, t);
-    r->y = a->y + GrMulWWFixed(u->y, t);
+    relativePoint->x = startPoint->x + GrMulWWFixed(direction->x, alongDistance);
+    relativePoint->y = startPoint->y + GrMulWWFixed(direction->y, alongDistance);
 }
 
 /***********************************************************************
@@ -111,62 +111,62 @@ Along(FPt *r, FPt *a, FPt *u, WWFixedAsDWord t)
  * lassen sie sich aneinanderreihen.
  ***********************************************************************/
 static char *
-PutS(char *p, const char *s)
+AppendText(char *textEnd, const char *sourceText)
 {
-    while (*s) *p++ = *s++;
-    *p = 0;
-    return p;
+    while (*sourceText) *textEnd++ = *sourceText++;
+    *textEnd = 0;
+    return textEnd;
 }
 
 static char *
-PutN(char *p, dword v, word minDigits)
+AppendNumber(char *textEnd, dword value, word minDigits)
 {
-    char  buf[12];
-    word  n = 0;
+    char  textBuffer[12];
+    word  count = 0;
 
     do {
-        buf[n++] = '0' + (char) (v % 10);
-        v /= 10;
-    } while (v || n < minDigits);
-    while (n) *p++ = buf[--n];
-    *p = 0;
-    return p;
+        textBuffer[count++] = '0' + (char) (value % 10);
+        value /= 10;
+    } while (value || count < minDigits);
+    while (count) *textEnd++ = textBuffer[--count];
+    *textEnd = 0;
+    return textEnd;
 }
 
 /* Meter mit zwei Stellen, auf Zentimeter gerundet: 3450 mm -> "3,45" */
 static char *
-PutM(char *p, sdword mm)
+AppendMeters(char *textEnd, sdword distanceMm)
 {
-    if (mm < 0) { *p++ = '-'; mm = -mm; }
-    mm = (mm + 5) / 10;
-    p = PutN(p, mm / 100, 1);
-    *p++ = ',';
-    return PutN(p, mm % 100, 2);
+    if (distanceMm < 0) { *textEnd++ = '-'; distanceMm = -distanceMm; }
+    distanceMm = (distanceMm + 5) / 10;
+    textEnd = AppendNumber(textEnd, distanceMm / 100, 1);
+    *textEnd++ = ',';
+    return AppendNumber(textEnd, distanceMm % 100, 2);
 }
 
 /* Quadratmeter mit zwei Stellen aus cm2: 245000 -> "24,50" */
 static char *
-PutM2(char *p, dword cm2)
+AppendSquareMeters(char *textEnd, dword cm2)
 {
     cm2 = (cm2 + 50) / 100;
-    p = PutN(p, cm2 / 100, 1);
-    *p++ = ',';
-    return PutN(p, cm2 % 100, 2);
+    textEnd = AppendNumber(textEnd, cm2 / 100, 1);
+    *textEnd++ = ',';
+    return AppendNumber(textEnd, cm2 % 100, 2);
 }
 
 /* Feld n einer mit | getrennten Textliste anhaengen */
 static char *
-PutField(char *p, optr list, word n)
+AppendListField(char *textEnd, optr listObject, word count)
 {
-    char *s;
+    char *sourceText;
 
-    MemLock(OptrToHandle(list));
-    s = LMemDeref(list);
-    while (n && *s) if (*s++ == '|') n--;
-    while (*s && *s != '|') *p++ = *s++;
-    *p = 0;
-    MemUnlock(OptrToHandle(list));
-    return p;
+    MemLock(OptrToHandle(listObject));
+    sourceText = LMemDeref(listObject);
+    while (count && *sourceText) if (*sourceText++ == '|') count--;
+    while (*sourceText && *sourceText != '|') *textEnd++ = *sourceText++;
+    *textEnd = 0;
+    MemUnlock(OptrToHandle(listObject));
+    return textEnd;
 }
 
 #pragma code_seg()

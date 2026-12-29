@@ -131,3 +131,7 @@ pmake garden.geo gardenec.geo
 ---
 
 2026 © Johannes Möller, Syhra · Apache-2.0
+
+## Echte GeoWrite-Hilfe (25. Dezember 2026)
+
+Aus `hilfe/HILFE-VORSCHLAG.TXT` wurde die compilierte Hilfedatei `fertig/GARTENH.000` („Gartenplan Hilfe“), `fertig/GARDENH.000` („Garden Plan Help“) erzeugt (Berkeley-Systemschrift, Umlaute korrekt). Sie gehört nach `USERDATA\HELP`; F1 bzw. das Fragezeichen öffnet sie. Nur eine Sprachfassung mit demselben Langnamen darf dort liegen. Version 1.0.1: sprechende Namen im Quelltext (siehe `ARCHITEKTUR.md`), Verhalten unverändert, noch nicht hochgeladen. Version 1.0.2 (28. Dezember 2026, lokal, noch nicht hochgeladen): KI-Zeile im Info-Fenster („Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)“, englisch „Programmed with the help of AI (Muse, ChatGPT and Claude)“), sonst unverändert.
