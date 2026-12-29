@@ -1,4 +1,4 @@
-GARTENPLAN 1.0 FÜR FREEGEOS
+GARTENPLAN 1.0.2 FÜR FREEGEOS
 ===========================
 
 Garten- und Landschaftsplaner. Enthält die Werkzeuge, Menüs und Leisten
@@ -30,4 +30,12 @@ GUT ZU WISSEN
   Rückgängig zurücknehmen.
   Zum Drucken in A3 im Druckdialog unter Optionen "A3" wählen.
 
+Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)
+
 2026 (c) Johannes Möller, Syhra - Apache-2.0
+
+HILFE: GARTENH.000 (Gartenplan Hilfe), GARDENH.000 (Garden Plan Help) aus fertig\ nach USERDATA\HELP kopieren, F1 oeffnet die Hilfe.
+
+HILFE: GARTENH.000 (Gartenplan Hilfe), GARDENH.000 (Garden Plan Help) aus fertig\ nach USERDATA\HELP kopieren, F1 oeffnet die Hilfe.
+
+HILFE: GARTENH.000 (Gartenplan Hilfe), GARDENH.000 (Garden Plan Help) aus fertig\ nach USERDATA\HELP kopieren, F1 oeffnet die Hilfe.

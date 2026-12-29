@@ -1,4 +1,4 @@
-GARDEN PLAN 1.0 FOR FREEGEOS
+GARDEN PLAN 1.0.2 FOR FREEGEOS
 ============================
 
 Garden and landscape planner. Contains the tools, menus and tool bars of
@@ -31,5 +31,7 @@ GOOD TO KNOW
   Draw shadows and legend again after changes.
   Rotating, centring, setting up and converting cannot be undone.
   To print on A3, choose "A3" under Options in the print dialog.
+
+Programmed with the help of AI (Muse, ChatGPT and Claude)
 
 2026 (c) Johannes Möller, Syhra - Apache-2.0
